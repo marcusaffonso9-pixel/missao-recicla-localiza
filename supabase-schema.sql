@@ -1,0 +1,77 @@
+-- ============================================================================
+-- Schema Supabase — Missão Recicla: Localiza Urbanismo (CicloTrash)
+-- Cole e execute no SQL Editor do seu projeto gratuito no Supabase.
+-- ============================================================================
+
+-- 1. Tabela de partidas / pontuações
+create table if not exists public.game_sessions (
+  id bigint generated always as identity primary key,
+  player_name text not null,
+  player_key text not null,
+  area text not null,
+  hero text not null check (hero in ('ze_coleta', 'maria_latinha')),
+  score integer not null default 0,
+  items_collected integer not null default 0,
+  boss_defeated boolean not null default false,
+  quiz_correct integer not null default 0,
+  quiz_total integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_game_sessions_score on public.game_sessions (score desc);
+create index if not exists idx_game_sessions_player_key on public.game_sessions (player_key);
+
+-- 2. Tabela de respostas do quiz (diagnóstico de cultura para a apresentação)
+create table if not exists public.quiz_answers (
+  id bigint generated always as identity primary key,
+  question_id integer not null,
+  correct boolean not null,
+  player_name text not null,
+  area text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_quiz_answers_question_id on public.quiz_answers (question_id);
+
+-- 3. Row Level Security (leitura e inserção públicas pelo anon key; delete apenas via RPC com senha)
+alter table public.game_sessions enable row level security;
+alter table public.quiz_answers enable row level security;
+
+drop policy if exists "public_read_sessions" on public.game_sessions;
+create policy "public_read_sessions" on public.game_sessions
+  for select using (true);
+
+drop policy if exists "public_insert_sessions" on public.game_sessions;
+create policy "public_insert_sessions" on public.game_sessions
+  for insert with check (
+    length(trim(player_name)) >= 2
+    and score >= 0
+    and score <= 50000
+  );
+
+drop policy if exists "public_read_quiz" on public.quiz_answers;
+create policy "public_read_quiz" on public.quiz_answers
+  for select using (true);
+
+drop policy if exists "public_insert_quiz" on public.quiz_answers;
+create policy "public_insert_quiz" on public.quiz_answers
+  for insert with check (question_id between 1 and 50);
+
+-- 4. Função segura para zerar o ranking antes da semana oficial (chamada pelo painel #admin)
+-- Troque 'ciclotrash2026' se alterar adminPasscode em config.js.
+create or replace function public.reset_game_ranking(passcode text)
+returns jsonb
+language plpgsql
+security definer
+as $$
+begin
+  if passcode <> 'ciclotrash2026' then
+    raise exception 'Senha administrativa inválida';
+  end if;
+
+  truncate table public.game_sessions, public.quiz_answers restart identity;
+  return jsonb_build_object('ok', true, 'message', 'Ranking e estatísticas zerados com sucesso');
+end;
+$$;
+
+grant execute on function public.reset_game_ranking(text) to anon, authenticated;

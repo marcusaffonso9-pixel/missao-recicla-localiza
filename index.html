@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Missão Recicla: Localiza Urbanismo · CicloTrash</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23273E24' stroke='%23C8CE4A' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32'%3E♻️%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Jogo 2D de plataforma do Programa Localiza Recicla — CicloTrash" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- 1. TELA DE ABERTURA -->
+    <section id="screen-home" class="screen active">
+      <button id="btn-open-admin" class="top-right-gear" title="Painel Admin" aria-label="Painel Admin">⚙️</button>
+      <div class="brand-header">
+        <span class="pill">LOCALIZA RECICLA · CICLOTRASH</span>
+        <h1>MISSÃO <span>RECICLA</span></h1>
+        <p class="brand-sub">Localiza Urbanismo · 3 fases + Super Chefão</p>
+      </div>
+
+      <div class="hero-showcase">
+        <img id="showcase-ze" alt="Zé Coleta" />
+        <img id="showcase-maria" alt="Maria Latinha" />
+      </div>
+
+      <p style="text-align:center;font-size:0.9rem;color:#3E4F3B;line-height:1.45;margin:8px 0 4px;">
+        Escolha <strong>Zé Coleta</strong> ou <strong>Maria Latinha</strong>, atravessando da Sede até o Galpão Beija-Flor. Colete recicláveis, desvie de rejeitos e encare o <strong>Super Chefão do Desperdício</strong>!
+      </p>
+
+      <div id="home-player-wrap" style="text-align:center;"></div>
+
+      <div class="btn-stack">
+        <button id="btn-play-home" class="btn btn-primary">▶ JOGAR AGORA</button>
+        <button id="btn-ranking-home" class="btn btn-secondary">🏆 VER RANKING</button>
+      </div>
+    </section>
+
+    <!-- 2. CADASTRO MÍNIMO (NOME + ÁREA) -->
+    <section id="screen-register" class="screen">
+      <span class="pill green">CADASTRO RÁPIDO</span>
+      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">QUEM VAI JOGAR?</h2>
+      <p style="font-size:0.88rem;color:#4C5D49;margin:6px 0 16px;">
+        Só seu nome e sua área na Localiza Urbanismo — sem e-mail, CPF ou senha. Fica salvo no seu celular!
+      </p>
+
+      <form id="form-register">
+        <div class="field">
+          <label for="input-name">Seu nome</label>
+          <input id="input-name" type="text" required minlength="2" maxlength="40" placeholder="Ex.: Ana Paula" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="input-area">Área de trabalho</label>
+          <select id="input-area" required></select>
+        </div>
+        <div class="btn-stack">
+          <button type="submit" class="btn btn-primary">ESCOLHER HERÓI →</button>
+          <button type="button" id="btn-back-home-reg" class="btn btn-ghost">Voltar</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 3. ESCOLHA DO HERÓI -->
+    <section id="screen-hero" class="screen">
+      <span class="pill">ESCOLHA SEU HERÓI</span>
+      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">QUEM VAI PARA A COLETA?</h2>
+      <p style="font-size:0.86rem;color:#4C5D49;margin:4px 0 10px;">
+        Mesma jogabilidade — seu personagem aparece ao lado do seu nome no ranking!
+      </p>
+
+      <div class="hero-grid">
+        <div class="hero-card selected" data-hero="ze_coleta">
+          <img id="card-img-ze" alt="Zé Coleta" />
+          <h3>Zé Coleta</h3>
+          <span class="role">Coletor</span>
+          <p>Rápido na coleta e craque na separação!</p>
+        </div>
+        <div class="hero-card" data-hero="maria_latinha">
+          <img id="card-img-maria" alt="Maria Latinha" />
+          <h3>Maria Latinha</h3>
+          <span class="role">Coletora</span>
+          <p>Olho vivo para nenhum reciclável escapar!</p>
+        </div>
+      </div>
+
+      <button id="btn-confirm-hero" class="btn btn-primary">CONFIRMAR HERÓI →</button>
+    </section>
+
+    <!-- 4. COMO JOGAR -->
+    <section id="screen-howto" class="screen">
+      <span class="pill indigo">COMO JOGAR</span>
+      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">FÁCIL NO CELULAR!</h2>
+      <p style="font-size:0.86rem;color:#4C5D49;margin:4px 0 10px;">
+        Seu herói corre sozinho. 3 corações por fase — sem game over punitivo!
+      </p>
+
+      <div class="howto-grid">
+        <div class="howto-item">
+          <div class="howto-icon">👆</div>
+          <strong>PULAR / ABAIXAR</strong>
+          <span>Toque na tela para pular (segure = pulo maior). Deslize para baixo para abaixar.</span>
+        </div>
+        <div class="howto-item">
+          <div class="howto-icon">♻️</div>
+          <strong>COLETE (+10)</strong>
+          <span>Papel/papelão, PET, plástico, vidro e latinha de alumínio.</span>
+        </div>
+        <div class="howto-item">
+          <div class="howto-icon">🚫</div>
+          <strong>DESVIE (−1 ❤️)</strong>
+          <span>Resto de comida, guardanapo/isopor sujo, pilha e saco de rejeito.</span>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="btn btn-primary">COMEÇAR FASE 1! 🚀</button>
+    </section>
+
+    <!-- 5. TELA DO JOGO -->
+    <section id="screen-game" class="screen screen-wide">
+      <div class="game-hud">
+        <div class="hud-group">
+          <span id="hud-hearts" class="hud-hearts">❤️❤️❤️</span>
+          <span id="hud-score" class="hud-score">0 PTS</span>
+        </div>
+        <span id="hud-phase" class="hud-phase">FASE 1: A SEDE</span>
+        <div class="hud-bar-wrap">
+          <div id="hud-bar-fill" class="hud-bar-fill"></div>
+        </div>
+        <div class="hud-group">
+          <button id="btn-mute" class="hud-btn" title="Som">🔊</button>
+          <button id="btn-exit-game" class="hud-btn" title="Sair">✕</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="game-canvas"></canvas>
+      </div>
+
+      <div class="touch-controls">
+        <button id="btn-touch-duck" class="touch-btn">⬇ ABAIXAR</button>
+        <button id="btn-touch-jump" class="touch-btn jump">⬆ PULAR (SEGURE = MAIS ALTO)</button>
+      </div>
+    </section>
+
+    <!-- 6. RESULTADO DA SESSÃO -->
+    <section id="screen-result" class="screen">
+      <span class="pill">RESULTADO DA PARTIDA</span>
+      <h2 id="res-title" style="font-size:2.1rem;color:#273E24;margin-top:8px;">MISSÃO CONCLUÍDA!</h2>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div id="res-score" class="num">0</div>
+          <div class="lbl">Pontos</div>
+        </div>
+        <div class="stat-box">
+          <div id="res-items" class="num">0</div>
+          <div class="lbl">Recicláveis</div>
+        </div>
+        <div class="stat-box">
+          <div id="res-quiz" class="num">0/4</div>
+          <div class="lbl">Quiz</div>
+        </div>
+      </div>
+
+      <div id="res-coleta" class="coleta-badge">Você fez a coleta nº 1 de 65!</div>
+
+      <div class="fact-card">
+        <h3 id="res-fact-title">65 COLETAS EM 3 ANOS</h3>
+        <p id="res-fact-text"></p>
+      </div>
+
+      <div id="res-nudge" class="nudge-box"></div>
+
+      <div class="btn-stack">
+        <button id="btn-play-again" class="btn btn-primary">🔄 JOGAR DE NOVO (SUBIR NO RANKING)</button>
+        <div class="btn-row">
+          <button id="btn-see-ranking" class="btn btn-secondary">🏆 RANKING</button>
+          <button id="btn-see-invite" class="btn btn-indigo">📊 APRESENTAÇÃO</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. RANKING GERAL + POR ÁREA -->
+    <section id="screen-ranking" class="screen">
+      <span class="pill green">COMPETIÇÃO SAUDÁVEL</span>
+      <h2 style="font-size:2rem;color:#273E24;margin-top:6px;">RANKING LOCALIZA RECICLA</h2>
+      <div id="rank-mode-badge" class="mode-badge"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="general">Geral (Top 10)</button>
+        <button class="tab-btn" data-tab="area">Por Área</button>
+      </div>
+
+      <div id="rank-list" class="rank-list"></div>
+
+      <div class="btn-row">
+        <button id="btn-rank-play" class="btn btn-primary">▶ JOGAR</button>
+        <button id="btn-rank-home" class="btn btn-secondary">INÍCIO</button>
+      </div>
+    </section>
+
+    <!-- 8. TELA FINAL (CONVITE PARA A APRESENTAÇÃO) -->
+    <section id="screen-final" class="screen">
+      <span class="pill indigo">OS NÚMEROS REAIS VÊM AÍ</span>
+      <h2 style="font-size:2.1rem;color:#273E24;margin-top:8px;">VOCÊS JOGARAM. O PLANETA PONTUOU!</h2>
+
+      <div class="fact-card" style="background:#273E24;">
+        <h3>APRESENTAÇÃO DE IMPACTO — LOCALIZA RECICLA</h3>
+        <p>
+          O ranking da semana será revelado na nossa grande apresentação de resultados! Vamos celebrar o Top 5, a área campeã e todos os números reais dos últimos 3 anos do programa com a <strong>Cooperativa Beija-Flor</strong> e a <strong>CicloTrash</strong>.
+        </p>
+      </div>
+
+      <p style="font-size:0.88rem;color:#4C5D49;text-align:center;line-height:1.45;">
+        Vale sempre a sua <strong>melhor pontuação</strong>. Rejogue quantas vezes quiser durante a semana oficial!
+      </p>
+
+      <div class="btn-stack">
+        <button id="btn-final-play" class="btn btn-primary">🔄 JOGAR MAIS UMA VEZ</button>
+        <button id="btn-final-home" class="btn btn-ghost">Voltar ao início</button>
+      </div>
+    </section>
+
+    <!-- 9. PAINEL ADMIN (#admin) -->
+    <section id="screen-admin" class="screen">
+      <span class="pill indigo">ÁREA ADMINISTRATIVA · CICLOTRASH</span>
+      <h2 style="font-size:1.9rem;color:#273E24;margin-top:8px;">PAINEL DO RANKING</h2>
+
+      <div id="admin-login-box" style="margin-top:14px;">
+        <form id="form-admin-login">
+          <div class="field">
+            <label for="input-admin-pass">Senha administrativa</label>
+            <input id="input-admin-pass" type="password" placeholder="Digite a senha do admin" required />
+          </div>
+          <p id="admin-pass-error" style="color:#DC2626;font-weight:700;font-size:0.85rem;"></p>
+          <button type="submit" class="btn btn-indigo">ENTRAR NO ADMIN</button>
+        </form>
+      </div>
+
+      <div id="admin-dashboard" style="display:none;">
+        <div id="adm-mode" class="mode-badge"></div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div id="adm-players" class="num">0</div>
+            <div class="lbl">Participantes</div>
+          </div>
+          <div class="stat-box">
+            <div id="adm-sessions" class="num">0</div>
+            <div class="lbl">Partidas</div>
+          </div>
+          <div class="stat-box">
+            <div id="adm-items" class="num">0</div>
+            <div class="lbl">Itens Coletados</div>
+          </div>
+        </div>
+
+        <div class="btn-stack">
+          <button id="btn-export-ranking" class="btn btn-secondary">⬇ EXPORTAR RANKING GERAL (CSV)</button>
+          <button id="btn-export-sessions" class="btn btn-secondary">⬇ EXPORTAR PARTICIPANTES / PARTIDAS (CSV)</button>
+          <button id="btn-export-quiz" class="btn btn-secondary">⬇ EXPORTAR ACERTOS DO QUIZ (CSV)</button>
+        </div>
+
+        <h3 style="font-size:1.2rem;color:#273E24;margin-top:18px;">ACERTOS POR PERGUNTA (MENOR % NO TOPO)</h3>
+        <div style="max-height:220px;overflow-y:auto;">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Pergunta</th>
+                <th>Resp.</th>
+                <th>%</th>
+              </tr>
+            </thead>
+            <tbody id="adm-quiz-body"></tbody>
+          </table>
+        </div>
+
+        <div class="danger-zone">
+          <strong style="color:#991B1B;font-size:0.86rem;">Zerar dados de teste antes da semana oficial:</strong>
+          <button id="btn-reset-ranking" class="btn" style="background:#DC2626;color:#FFF;margin-top:8px;">🗑 ZERAR RANKING E QUIZ</button>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <button id="btn-adm-back" class="btn btn-ghost">Voltar ao jogo</button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- OVERLAY DO QUIZ -->
+  <div id="overlay-quiz" class="overlay">
+    <div class="quiz-card">
+      <span id="quiz-badge" class="pill">QUIZ</span>
+      <h2 id="quiz-title">ATITUDE AMBIENTAL</h2>
+      <p id="quiz-question" class="quiz-question"></p>
+      <div id="quiz-options" class="quiz-options"></div>
+      <div id="quiz-feedback" class="quiz-feedback"></div>
+      <div style="margin-top:14px;">
+        <button id="btn-quiz-next" class="btn btn-primary" style="display:none;">CONTINUAR →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="sound.js"></script>
+  <script src="sprites.js"></script>
+  <script src="backend.js"></script>
+  <script src="game.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
