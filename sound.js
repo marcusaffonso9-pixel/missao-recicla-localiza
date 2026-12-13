@@ -1,5 +1,7 @@
 /**
- * Efeitos sonoros leves em Web Audio API (zero arquivos externos).
+ * Efeitos sonoros ricos em Web Audio API (zero arquivos externos).
+ * Sinaliza cada ação do jogo: pulo, agachar, coleta com combo, dano,
+ * comemoração de fase superada, quiz, chefão e cliques de interface.
  */
 window.SoundFX = (() => {
   let ctx = null;
@@ -18,7 +20,7 @@ window.SoundFX = (() => {
     return ctx;
   }
 
-  function tone(freq, duration, type = 'sine', gainVal = 0.14, delay = 0, freqEnd = null) {
+  function tone(freq, duration, type = 'triangle', gainVal = 0.2, delay = 0, freqEnd = null) {
     const c = ensureCtx();
     if (!c) return;
     const now = c.currentTime + delay;
@@ -30,12 +32,12 @@ window.SoundFX = (() => {
       osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
     }
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
     gain.connect(c.destination);
     osc.start(now);
-    osc.stop(now + duration + 0.02);
+    osc.stop(now + duration + 0.025);
   }
 
   return {
@@ -45,48 +47,71 @@ window.SoundFX = (() => {
     toggleMute() {
       muted = !muted;
       localStorage.setItem('mr_muted', muted ? '1' : '0');
+      if (!muted) this.click();
       return muted;
     },
     unlock() {
       ensureCtx();
     },
+    click() {
+      tone(520, 0.055, 'triangle', 0.14, 0, 680);
+    },
     jump() {
-      tone(320, 0.16, 'triangle', 0.14, 0, 660);
+      // Pulo clássico estilo plataforma 2D
+      tone(290, 0.14, 'square', 0.12, 0, 620);
+      tone(440, 0.12, 'triangle', 0.16, 0.04, 780);
     },
     duck() {
-      tone(240, 0.1, 'sine', 0.1, 0, 140);
+      // Deslizada / agachar rápida
+      tone(320, 0.09, 'sine', 0.14, 0, 150);
     },
-    collect() {
-      tone(587.33, 0.09, 'triangle', 0.14, 0);
-      tone(880, 0.13, 'triangle', 0.14, 0.06);
+    collect(streak = 0) {
+      // Som de moeda/reciclável que sobe levemente o tom em sequência!
+      const boost = Math.min(streak, 6) * 45;
+      tone(740 + boost, 0.075, 'square', 0.11, 0);
+      tone(1108 + boost, 0.14, 'triangle', 0.18, 0.055);
     },
     hurt() {
-      tone(220, 0.16, 'sawtooth', 0.12, 0, 110);
-      tone(150, 0.18, 'square', 0.09, 0.08, 85);
+      // Alerta claro de colisão com rejeito
+      tone(240, 0.14, 'sawtooth', 0.18, 0, 120);
+      tone(150, 0.22, 'square', 0.14, 0.08, 75);
+    },
+    phaseClear() {
+      // Fanfarra clássica de FASE SUPERADA!
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5];
+      const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52, 0.66];
+      const durs  = [0.1, 0.1, 0.1, 0.16, 0.1, 0.14, 0.42];
+      notes.forEach((n, i) => {
+        tone(n, durs[i], 'triangle', 0.22, times[i]);
+        tone(n * 0.5, durs[i], 'square', 0.07, times[i]);
+      });
     },
     quizCorrect() {
-      tone(523.25, 0.12, 'triangle', 0.15, 0);
-      tone(659.25, 0.12, 'triangle', 0.15, 0.09);
-      tone(783.99, 0.14, 'triangle', 0.16, 0.18);
-      tone(1046.5, 0.24, 'triangle', 0.16, 0.27);
+      tone(523.25, 0.11, 'triangle', 0.2, 0);
+      tone(659.25, 0.11, 'triangle', 0.2, 0.08);
+      tone(783.99, 0.13, 'triangle', 0.2, 0.16);
+      tone(1046.5, 0.28, 'triangle', 0.22, 0.24);
     },
     quizWrong() {
-      tone(280, 0.16, 'sawtooth', 0.1, 0, 220);
-      tone(210, 0.22, 'sawtooth', 0.1, 0.14, 150);
+      tone(300, 0.16, 'sawtooth', 0.14, 0, 220);
+      tone(215, 0.26, 'sawtooth', 0.14, 0.14, 150);
     },
     bossHit() {
-      tone(440, 0.1, 'square', 0.12, 0, 740);
-      tone(660, 0.14, 'triangle', 0.14, 0.07, 920);
+      tone(440, 0.09, 'square', 0.14, 0, 740);
+      tone(660, 0.14, 'triangle', 0.18, 0.06, 980);
     },
     specialAttack() {
-      tone(330, 0.12, 'sawtooth', 0.14, 0, 880);
-      tone(523, 0.16, 'triangle', 0.16, 0.1, 1046);
-      tone(784, 0.3, 'triangle', 0.18, 0.22, 1318);
+      tone(330, 0.12, 'sawtooth', 0.18, 0, 880);
+      tone(523, 0.16, 'triangle', 0.22, 0.1, 1046);
+      tone(784, 0.34, 'triangle', 0.24, 0.22, 1318);
     },
     victory() {
-      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
-      const times = [0, 0.1, 0.2, 0.32, 0.48, 0.6];
-      notes.forEach((n, i) => tone(n, i === 5 ? 0.42 : 0.14, 'triangle', 0.16, times[i]));
+      const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
+      const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52, 0.64, 0.78];
+      notes.forEach((n, i) => {
+        tone(n, i === 7 ? 0.5 : 0.14, 'triangle', 0.22, times[i]);
+        tone(n * 0.5, i === 7 ? 0.5 : 0.14, 'square', 0.06, times[i]);
+      });
     },
   };
 })();

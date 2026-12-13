@@ -25,17 +25,53 @@ window.Sprites = (() => {
   }
 
   /**
-   * Desenha Zé Coleta ou Maria Latinha em estilo herói clássico de plataforma 2D:
-   * proporções cartunescas expressivas, macacão de coleta com botões brilhantes,
-   * luvas grandes, botas animadas, pulo com punho erguido e squash & stretch!
+   * Pré-carrega os sprites oficiais (PNG transparente) de Zé Coleta e Maria Latinha
+   * em múltiplos movimentos: parado, corrida (3 quadros), pulo/comemoração e andando agachado (4 quadros).
+   */
+  const HERO_POSES = [
+    'idle', 'run1', 'run2', 'run3', 'jump', 'duck',
+    'duckwalk1', 'duckwalk2', 'duckwalk3', 'duckwalk4',
+  ];
+  const heroImages = { ze_coleta: {}, maria_latinha: {} };
+
+  ['ze_coleta', 'maria_latinha'].forEach((heroId) => {
+    HERO_POSES.forEach((pose) => {
+      const img = new Image();
+      img.src = `assets/heroes/${heroId}_${pose}.png`;
+      heroImages[heroId][pose] = img;
+    });
+  });
+
+  /**
+   * Desenha Zé Coleta ou Maria Latinha usando os sprites ilustrados em múltiplos movimentos.
    */
   function drawHero(ctx, heroId, x, y, w, h, state) {
-    const isFemale = heroId === 'maria_latinha';
-    const { animTime = 0, isJumping = false, isDucking = false, hurtBlink = false } = state || {};
+    const {
+      animTime = 0,
+      isJumping = false,
+      isDucking = false,
+      hurtBlink = false,
+      celebrating = false,
+    } = state || {};
 
     if (hurtBlink && Math.floor(animTime * 16) % 2 === 0) {
       ctx.globalAlpha = 0.42;
     }
+
+    const bank = heroImages[heroId] || heroImages.ze_coleta;
+    let poseKey = 'run1';
+    if (celebrating || isJumping) {
+      poseKey = 'jump';
+    } else if (isDucking) {
+      const duckFrames = ['duckwalk1', 'duckwalk2', 'duckwalk3', 'duckwalk4'];
+      poseKey = duckFrames[Math.floor(animTime * 11) % duckFrames.length];
+    } else {
+      const runFrames = ['run1', 'run2', 'run3', 'run2'];
+      poseKey = runFrames[Math.floor(animTime * 12) % runFrames.length];
+    }
+
+    const img = bank[poseKey];
+    const ready = img && img.complete && img.naturalWidth > 0;
 
     ctx.save();
     ctx.translate(x + w / 2, y + h);
@@ -44,323 +80,45 @@ window.Sprites = (() => {
     if (!isJumping) {
       ctx.fillStyle = 'rgba(28, 38, 26, 0.28)';
       ctx.beginPath();
-      ctx.ellipse(0, -2, isDucking ? w * 0.56 : w * 0.48, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -2, isDucking ? w * 0.62 : w * 0.52, 7, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const runPhase = animTime * 15;
-    const stride = Math.sin(runPhase);
-    const bounce = isJumping ? 0 : Math.abs(Math.cos(runPhase)) * 5;
-    const legSwing = isJumping ? 0.65 : stride * 0.85;
-    const bodyTilt = isDucking ? 0.24 : isJumping ? -0.06 : 0.08 + Math.sin(runPhase * 2) * 0.03;
+    if (ready) {
+      const celebrateHop = celebrating ? Math.abs(Math.sin(animTime * 10)) * 22 : 0;
+      const runBob = !isJumping && !isDucking && !celebrating ? Math.abs(Math.sin(animTime * 12)) * 3.5 : 0;
+      const drawH = isDucking ? h * 0.86 : celebrating ? h * 1.18 : h * 1.12;
+      const drawW = drawH * (img.naturalWidth / img.naturalHeight);
 
-    // Squash & stretch cartunesco
-    let scaleX = 1;
-    let scaleY = 1;
-    if (isDucking) {
-      scaleX = 1.22;
-      scaleY = 0.64;
-    } else if (isJumping) {
-      scaleX = 0.94;
-      scaleY = 1.07;
+      ctx.drawImage(img, -drawW / 2, -drawH - celebrateHop - runBob + 4, drawW, drawH);
+
+      // Brilho de comemoração ao redor do herói quando vence a fase
+      if (celebrating) {
+        ctx.strokeStyle = PALETTE.lime;
+        ctx.lineWidth = 3;
+        const r = 48 + Math.sin(animTime * 14) * 6;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(0, -drawH / 2 - celebrateHop, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     } else {
-      scaleX = 1 + Math.sin(runPhase * 2) * 0.04;
-      scaleY = 1 - Math.sin(runPhase * 2) * 0.04;
-    }
-
-    ctx.translate(0, -bounce);
-    ctx.scale(scaleX, scaleY);
-    ctx.rotate(bodyTilt);
-
-    // 1. Saco de coleta estiloso nas costas (balança com a corrida/pulo)
-    ctx.save();
-    ctx.translate(-19, -39);
-    ctx.rotate(-0.22 + (isJumping ? -0.18 : stride * 0.14));
-    ctx.fillStyle = PALETTE.greenDark;
-    ctx.strokeStyle = PALETTE.cream;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 16, 20, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Boca amarrada do saco
-    ctx.fillStyle = PALETTE.lime;
-    roundRect(ctx, -6, -23, 12, 6, 3);
-    ctx.fill();
-    // Emblema circular reciclável
-    ctx.strokeStyle = PALETTE.lime;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, 2, 6.5, 0, Math.PI * 1.65);
-    ctx.stroke();
-    ctx.restore();
-
-    // 2. Braço de trás (correndo ou erguido)
-    ctx.save();
-    ctx.translate(-8, -42);
-    ctx.rotate(isJumping ? 0.75 : legSwing * 0.9);
-    ctx.fillStyle = PALETTE.orangeDark;
-    ctx.strokeStyle = PALETTE.greenDark;
-    ctx.lineWidth = 2.4;
-    roundRect(ctx, -5, 0, 10, 17, 5);
-    ctx.fill();
-    ctx.stroke();
-    // Luva branca estilo herói de game
-    ctx.fillStyle = PALETTE.white;
-    ctx.beginPath();
-    ctx.arc(0, 17, 6.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. Pernas e Botas grandes estilo plataforma clássico
-    const drawLeg = (angle, offsetX, isBack) => {
-      ctx.save();
-      ctx.translate(offsetX, -22);
-      ctx.rotate(angle);
-      ctx.fillStyle = isBack ? '#15136E' : PALETTE.indigo;
-      ctx.strokeStyle = PALETTE.greenDark;
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, -6, 0, 12, 16, 5);
-      ctx.fill();
-      ctx.stroke();
-      // Bota chunky marrom/verde-escuro com sola lima
-      ctx.fillStyle = '#5C3419';
-      roundRect(ctx, -6, 11, 18, 10, 4.5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.lime;
-      ctx.fillRect(-5, 19, 16, 2.8);
-      ctx.restore();
-    };
-    drawLeg(isJumping ? 0.55 : -legSwing, -6, true);
-    drawLeg(isJumping ? -0.75 : legSwing, 6, false);
-
-    // 4. Tronco — camisa laranja vivo + macacão azul-índigo com botões lima!
-    ctx.fillStyle = PALETTE.orange;
-    ctx.strokeStyle = PALETTE.greenDark;
-    ctx.lineWidth = 2.8;
-    roundRect(ctx, -16, -49, 32, 30, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    // Macacão clássico (peito + alças + botões amarelos/lima brilhantes)
-    ctx.fillStyle = PALETTE.indigo;
-    roundRect(ctx, -14, -36, 28, 17, 7);
-    ctx.fill();
-    ctx.stroke();
-    // Alças
-    ctx.fillRect(-10, -48, 5, 15);
-    ctx.fillRect(5, -48, 5, 15);
-    // Botões brilhantes
-    ctx.fillStyle = PALETTE.lime;
-    ctx.strokeStyle = PALETTE.greenDark;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(-7.5, -35, 3.2, 0, Math.PI * 2);
-    ctx.arc(7.5, -35, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // 5. Cabeça expressiva estilo personagem de game
-    ctx.save();
-    ctx.translate(2, -64);
-    ctx.rotate(isJumping ? -0.08 : Math.sin(runPhase) * 0.04);
-
-    // Rabo de cavalo saltitante da Maria Latinha (atrás da cabeça)
-    if (isFemale) {
-      const hairBounce = isJumping ? -0.5 : Math.sin(runPhase) * 0.35;
-      ctx.save();
-      ctx.translate(-14, -4);
-      ctx.rotate(hairBounce);
-      ctx.fillStyle = PALETTE.hairDark;
-      ctx.strokeStyle = PALETTE.greenDark;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.ellipse(-7, 2, 11, 6.5, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Rosto arredondado
-    ctx.fillStyle = isFemale ? PALETTE.skin2 : PALETTE.skin1;
-    ctx.strokeStyle = PALETTE.greenDark;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, 16.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Orelha simpática
-    ctx.beginPath();
-    ctx.arc(-15, 2, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Narizinho cartunesco
-    ctx.fillStyle = isFemale ? '#B87549' : '#D99464';
-    ctx.beginPath();
-    ctx.ellipse(14.5, 2, 4.5, 3.5, 0.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Bochecha rosada
-    ctx.fillStyle = 'rgba(250, 85, 29, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(7, 6, 4.2, 2.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Olho grande brilhante de game
-    ctx.fillStyle = PALETTE.white;
-    ctx.beginPath();
-    ctx.ellipse(6.5, -2.5, 4.4, 5.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = PALETTE.greenDark;
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-
-    ctx.fillStyle = PALETTE.indigo;
-    ctx.beginPath();
-    ctx.ellipse(7.8, -2.2, 2.3, 3.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = PALETTE.white;
-    ctx.beginPath();
-    ctx.arc(8.6, -3.8, 1.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sobrancelha animada
-    ctx.strokeStyle = PALETTE.hairDark;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(2, isJumping ? -10 : -8.5);
-    ctx.lineTo(10, isJumping ? -11.5 : -9.5);
-    ctx.stroke();
-
-    // Bigodinho simpático do Zé Coleta ou cílios da Maria Latinha
-    if (!isFemale) {
-      ctx.fillStyle = PALETTE.hairDark;
-      ctx.beginPath();
-      ctx.ellipse(9.5, 6.2, 6.5, 2.8, -0.1, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Cílios expressivos
-      ctx.strokeStyle = PALETTE.hairDark;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(2, -5.5);
-      ctx.lineTo(0, -7.5);
-      ctx.stroke();
-    }
-
-    // Sorriso alegre (boca aberta empolgada no pulo!)
-    if (isJumping) {
-      ctx.fillStyle = '#C62828';
-      ctx.beginPath();
-      ctx.arc(7, 8.5, 4.2, 0, Math.PI);
-      ctx.fill();
-    } else {
-      ctx.strokeStyle = PALETTE.greenDark;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(6.5, 6.5, 4.5, 0.2, Math.PI * 0.85);
-      ctx.stroke();
-    }
-
-    // Chapéu / Boné icônico (Zé Coleta) ou Bandana com emblema (Maria Latinha)
-    if (!isFemale) {
-      // Boné estilo herói de plataforma (laranja com emblema branco + aba verde-escuro)
+      // Fallback rápido enquanto a imagem carrega
       ctx.fillStyle = PALETTE.orange;
-      ctx.strokeStyle = PALETTE.greenDark;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(-1, -5, 17, Math.PI * 0.98, Math.PI * 2.02);
+      roundRect(ctx, -20, -h, 40, h, 10);
       ctx.fill();
-      ctx.stroke();
-      // Aba longa para frente
-      ctx.fillStyle = PALETTE.greenDark;
-      roundRect(ctx, 2, -10.5, 21, 5.8, 3);
-      ctx.fill();
-      // Emblema circular branco/lima na frente do boné
-      ctx.fillStyle = PALETTE.cream;
-      ctx.beginPath();
-      ctx.arc(5, -13.5, 5.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = PALETTE.greenDark;
-      ctx.font = '900 8px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Z', 5, -10.8);
-    } else {
-      // Franja + cabelo no topo
-      ctx.fillStyle = PALETTE.hairDark;
-      ctx.beginPath();
-      ctx.arc(-1, -5, 16.5, Math.PI * 0.95, Math.PI * 2.05);
-      ctx.fill();
-      // Bandana larga lima + laço/emblema laranja
-      ctx.fillStyle = PALETTE.lime;
-      ctx.strokeStyle = PALETTE.greenDark;
-      ctx.lineWidth = 2.2;
-      roundRect(ctx, -16, -13.5, 32, 6.5, 3);
-      ctx.fill();
-      ctx.stroke();
-      // Emblema laranja na bandana
-      ctx.fillStyle = PALETTE.orange;
-      ctx.beginPath();
-      ctx.arc(6, -10.2, 5.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.cream;
-      ctx.font = '900 7.5px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('M', 6, -7.6);
     }
-
-    ctx.restore();
-
-    // 6. Braço frontal — NO PULO ergue o punho para o alto (clássico estilo Super Mario!)
-    ctx.save();
-    ctx.translate(9, -43);
-    const frontArmAngle = isJumping ? -2.45 : -legSwing * 0.9;
-    ctx.rotate(frontArmAngle);
-    ctx.fillStyle = PALETTE.orange;
-    ctx.strokeStyle = PALETTE.greenDark;
-    ctx.lineWidth = 2.5;
-    roundRect(ctx, -5, 0, 10, 18, 5);
-    ctx.fill();
-    ctx.stroke();
-    // Luva branca brilhante estilo herói clássico
-    ctx.fillStyle = PALETTE.white;
-    ctx.beginPath();
-    ctx.arc(0, 18, 6.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
 
     ctx.restore();
     ctx.globalAlpha = 1;
   }
 
   /**
-   * Gera um avatar DataURL do herói para exibir na seleção e no ranking.
+   * Retorna o caminho do avatar oficial do herói para seleção, perfil e ranking.
    */
-  const avatarCache = {};
   function getHeroAvatar(heroId) {
-    if (avatarCache[heroId]) return avatarCache[heroId];
-    const c = document.createElement('canvas');
-    c.width = 112;
-    c.height = 112;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = heroId === 'maria_latinha' ? '#FFFDE8' : '#EEF2D5';
-    ctx.beginPath();
-    ctx.arc(56, 56, 52, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = heroId === 'maria_latinha' ? PALETTE.orange : PALETTE.greenDark;
-    ctx.stroke();
-    drawHero(ctx, heroId, 28, 18, 54, 84, { animTime: 0.15, isJumping: true });
-    avatarCache[heroId] = c.toDataURL('image/png');
-    return avatarCache[heroId];
+    const id = heroId === 'maria_latinha' ? 'maria_latinha' : 'ze_coleta';
+    return `assets/heroes/${id}_jump.png`;
   }
 
   /**

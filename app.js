@@ -159,7 +159,45 @@
     $('#overlay-quiz').classList.add('active');
   }
 
+  let pendingPhaseClearIndex = null;
+
+  function openPhaseClearModal({ phaseIndex, phaseName, phaseItems, phaseScore, totalScore, heroId }) {
+    pendingPhaseClearIndex = phaseIndex;
+    $('#pc-hero-img').src = window.Sprites.getHeroAvatar(heroId);
+    $('#pc-phase-name').textContent = `${phaseName.toUpperCase()} SUPERADA!`;
+
+    const meta = [
+      { key: 'papel', icon: '📦', label: 'Papel' },
+      { key: 'pet', icon: '🧴', label: 'PET' },
+      { key: 'plastico', icon: '♻️', label: 'Plástico' },
+      { key: 'vidro', icon: '🍾', label: 'Vidro' },
+      { key: 'latinha', icon: '🥫', label: 'Latinha' },
+    ];
+
+    let sumItems = 0;
+    $('#pc-items-grid').innerHTML = meta
+      .map((m) => {
+        const qt = phaseItems[m.key] || 0;
+        sumItems += qt;
+        return `
+          <div class="pc-item-box">
+            <span class="ic">${m.icon}</span>
+            <span class="nm">${m.label}</span>
+            <span class="qt">${qt}</span>
+          </div>
+        `;
+      })
+      .join('');
+
+    $('#pc-total-items').textContent = sumItems;
+    $('#pc-phase-pts').textContent = `+${phaseScore}`;
+    $('#pc-total-pts').textContent = totalScore;
+
+    $('#overlay-phase-clear').classList.add('active');
+  }
+
   function closeQuizAndContinue() {
+    window.SoundFX.click();
     $('#overlay-quiz').classList.remove('active');
     if (!activeQuizContext) return;
     if (activeQuizContext.isBoss) {
@@ -317,6 +355,7 @@
     // Abertura
     $('#btn-play-home').addEventListener('click', () => {
       window.SoundFX.unlock();
+      window.SoundFX.click();
       if (currentPlayer) {
         showScreen('screen-howto');
       } else {
@@ -325,11 +364,13 @@
     });
 
     $('#btn-ranking-home').addEventListener('click', () => {
+      window.SoundFX.click();
       showScreen('screen-ranking');
       renderRankings('general');
     });
 
     $('#btn-open-admin').addEventListener('click', () => {
+      window.SoundFX.click();
       showScreen('screen-admin');
       if (adminUnlocked) loadAdminDashboard();
     });
@@ -337,6 +378,7 @@
     // Cadastro
     $('#form-register').addEventListener('submit', (e) => {
       e.preventDefault();
+      window.SoundFX.click();
       const name = $('#input-name').value.trim();
       const area = $('#input-area').value.trim();
       if (name.length < 2 || !area) return;
@@ -353,10 +395,11 @@
       showScreen('screen-hero');
     });
 
-    $('#btn-back-home-reg').addEventListener('click', () => showScreen('screen-home'));
+    $('#btn-back-home-reg').addEventListener('click', () => { window.SoundFX.click(); showScreen('screen-home'); });
 
     // Escolha do herói
     $('#btn-confirm-hero').addEventListener('click', () => {
+      window.SoundFX.click();
       currentPlayer.hero = selectedHeroId;
       window.GameBackend.savePlayer(currentPlayer);
       updateHomePlayerChip();
@@ -364,7 +407,7 @@
     });
 
     // Como jogar
-    $('#btn-start-game').addEventListener('click', startNewRun);
+    $('#btn-start-game').addEventListener('click', () => { window.SoundFX.click(); startNewRun(); });
 
     // HUD & Controles touch extras
     $('#btn-mute').addEventListener('click', () => {
@@ -373,7 +416,10 @@
     });
 
     $('#btn-exit-game').addEventListener('click', () => {
+      window.SoundFX.click();
       window.GameEngine.stop();
+      $('#overlay-phase-clear').classList.remove('active');
+      $('#overlay-quiz').classList.remove('active');
       showScreen('screen-home');
     });
 
@@ -386,6 +432,17 @@
     const btnDuck = $('#btn-touch-duck');
     btnDuck.addEventListener('touchstart', (e) => { e.preventDefault(); window.GameEngine.triggerDuck(); }, { passive: false });
     btnDuck.addEventListener('mousedown', () => window.GameEngine.triggerDuck());
+
+    // Quadro de fase superada -> Quiz da fase
+    $('#btn-pc-to-quiz').addEventListener('click', () => {
+      window.SoundFX.click();
+      $('#overlay-phase-clear').classList.remove('active');
+      if (pendingPhaseClearIndex !== null) {
+        const idx = pendingPhaseClearIndex;
+        pendingPhaseClearIndex = null;
+        openQuizModal({ isBoss: false, phaseIndex: idx });
+      }
+    });
 
     // Quiz
     $('#btn-quiz-next').addEventListener('click', closeQuizAndContinue);
@@ -514,6 +571,7 @@
             : `${hud.label} · ${hud.timeLeft}s`;
         $('#hud-bar-fill').style.width = `${Math.round(hud.progress * 100)}%`;
       },
+      onPhaseClear: openPhaseClearModal,
       onTriggerQuiz: openQuizModal,
       onSessionFinish: handleSessionFinish,
     });

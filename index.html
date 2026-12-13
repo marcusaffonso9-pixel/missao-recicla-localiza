@@ -293,6 +293,43 @@
 
   </div>
 
+  <!-- OVERLAY DE FASE SUPERADA (COMEMORAÇÃO + QUADRO DE ITENS) -->
+  <div id="overlay-phase-clear" class="overlay">
+    <div class="quiz-card phase-clear-card">
+      <div class="phase-clear-top">
+        <img id="pc-hero-img" class="pc-hero-img" alt="Herói comemorando" />
+        <div>
+          <span class="pill">🎉 FASE SUPERADA!</span>
+          <h2 id="pc-phase-name">FASE 1 CONCLUÍDA</h2>
+          <p id="pc-subtitle" style="margin:4px 0 0;font-size:0.86rem;color:#41543E;font-weight:700;">
+            Confira os recicláveis coletados nesta etapa:
+          </p>
+        </div>
+      </div>
+
+      <div id="pc-items-grid" class="pc-items-grid"></div>
+
+      <div class="pc-totals">
+        <div>
+          <span>Itens na fase</span>
+          <strong id="pc-total-items">0</strong>
+        </div>
+        <div>
+          <span>Pontos na fase</span>
+          <strong id="pc-phase-pts" style="color:var(--orange);">+0</strong>
+        </div>
+        <div>
+          <span>Total geral</span>
+          <strong id="pc-total-pts">0</strong>
+        </div>
+      </div>
+
+      <button id="btn-pc-to-quiz" class="btn btn-primary" style="margin-top:14px;">
+        RESPONDER QUIZ DA FASE →
+      </button>
+    </div>
+  </div>
+
   <!-- OVERLAY DO QUIZ -->
   <div id="overlay-quiz" class="overlay">
     <div class="quiz-card">

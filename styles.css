@@ -121,10 +121,105 @@ h1, h2, h3, .display {
 }
 
 .hero-showcase img {
-  width: 82px;
-  height: 82px;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  background: #FFFFFF;
+  padding: 6px;
+  border: 3px solid var(--green-dark);
   border-radius: 50%;
   box-shadow: 0 6px 14px rgba(39, 62, 36, 0.2);
+}
+
+.phase-clear-card {
+  border-color: var(--lime);
+}
+
+.phase-clear-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.pc-hero-img {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  background: #FFFFFF;
+  border: 3px solid var(--orange);
+  border-radius: 50%;
+  padding: 4px;
+  flex-shrink: 0;
+  animation: heroCheer 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes heroCheer {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-7px) rotate(3deg); }
+}
+
+.pc-items-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.pc-item-box {
+  background: #FFFFFF;
+  border: 2px solid var(--green-dark);
+  border-radius: 12px;
+  padding: 8px 4px;
+  text-align: center;
+}
+
+.pc-item-box .ic {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.pc-item-box .nm {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #41543E;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.pc-item-box .qt {
+  display: block;
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 1.3rem;
+  color: var(--orange);
+  line-height: 1.1;
+  margin-top: 2px;
+}
+
+.pc-totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: var(--green-dark);
+  color: var(--cream);
+  border-radius: 14px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.pc-totals span {
+  display: block;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  opacity: 0.85;
+  font-weight: 700;
+}
+
+.pc-totals strong {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 1.45rem;
+  color: var(--lime);
 }
 
 .btn {
@@ -261,8 +356,9 @@ h1, h2, h3, .display {
 }
 
 .hero-card img {
-  width: 90px;
-  height: 90px;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
   margin-bottom: 8px;
 }
 

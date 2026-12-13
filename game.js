@@ -115,13 +115,20 @@ window.GameEngine = (() => {
     window.SoundFX.duck();
   }
 
+  function emptyPhaseItems() {
+    return { papel: 0, pet: 0, plastico: 0, vidro: 0, latinha: 0 };
+  }
+
   function startSession(heroId) {
     state = {
-      mode: 'phase', // 'phase' | 'boss' | 'idle'
+      mode: 'phase', // 'phase' | 'celebrate' | 'boss' | 'idle'
       paused: false,
       heroId: heroId || 'ze_coleta',
       phaseIndex: 0,
       score: 0,
+      phaseScore: 0,
+      phaseItems: emptyPhaseItems(),
+      streak: 0,
       itemsCollected: 0,
       quizCorrect: 0,
       quizTotal: 0,
@@ -129,14 +136,15 @@ window.GameEngine = (() => {
       animTime: 0,
       scrollX: 0,
       elapsed: 0,
-      duration: 42,
-      speed: 280,
+      duration: 24,
+      speed: 235,
       lives: 3,
       entities: [],
       particles: [],
       popups: [],
       spawnTimer: 0.9,
       bannerTimer: 2.2,
+      celebrateTimer: 0,
       bannerTitle: '',
       bannerSub: '',
       hero: {
@@ -170,6 +178,9 @@ window.GameEngine = (() => {
     const cfg = window.GAME_CONFIG.phases[index];
     state.mode = 'phase';
     state.phaseIndex = index;
+    state.phaseScore = 0;
+    state.phaseItems = emptyPhaseItems();
+    state.streak = 0;
     state.elapsed = 0;
     state.duration = cfg.durationSec;
     state.speed = cfg.speed;
@@ -183,7 +194,7 @@ window.GameEngine = (() => {
     state.hero.invulnTimer = 0.6;
     state.bannerTitle = cfg.name.toUpperCase();
     state.bannerSub = cfg.location;
-    state.bannerTimer = 2.4;
+    state.bannerTimer = 2.2;
     state.paused = false;
     notifyHud();
   }
@@ -412,6 +423,50 @@ window.GameEngine = (() => {
     if (!state || state.paused || state.mode === 'idle') return;
 
     state.animTime += dt;
+
+    // Estado de comemoração ao vencer a fase (confetes + pose alegre por 1.75s)
+    if (state.mode === 'celebrate') {
+      state.celebrateTimer -= dt;
+      // Confetes caindo
+      if (Math.random() < dt * 28) {
+        const colors = ['#FA551D', '#C8CE4A', '#FFFDE8', '#1B198C'];
+        state.particles.push({
+          x: Math.random() * W,
+          y: -10,
+          vx: (Math.random() - 0.5) * 90,
+          vy: 120 + Math.random() * 140,
+          life: 1.4,
+          maxLife: 1.4,
+          size: 6 + Math.random() * 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+        });
+      }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      if (state.celebrateTimer <= 0) {
+        state.paused = true;
+        const cfg = window.GAME_CONFIG.phases[state.phaseIndex];
+        if (callbacks.onPhaseClear) {
+          callbacks.onPhaseClear({
+            phaseIndex: state.phaseIndex,
+            phaseName: cfg.name,
+            phaseItems: { ...state.phaseItems },
+            phaseScore: state.phaseScore,
+            totalScore: state.score,
+            heroId: state.heroId,
+          });
+        } else if (callbacks.onTriggerQuiz) {
+          callbacks.onTriggerQuiz({ isBoss: false, phaseIndex: state.phaseIndex });
+        }
+      }
+      return;
+    }
+
     state.elapsed += dt;
     if (state.mode === 'phase') {
       state.scrollX += state.speed * dt;
@@ -523,7 +578,12 @@ window.GameEngine = (() => {
       if (overlaps) {
         if (ent.kind === 'collectible') {
           state.score += 10;
+          state.phaseScore += 10;
           state.itemsCollected += 1;
+          state.streak += 1;
+          if (state.phaseItems && ent.type in state.phaseItems) {
+            state.phaseItems[ent.type] += 1;
+          }
           spawnBurst(ent.x + ent.size / 2, ent.y + ent.size / 2, '#C8CE4A', 10);
           addPopup(ent.x + 10, ent.y, '+10', '#C8CE4A');
           if (state.mode === 'boss') {
@@ -531,11 +591,12 @@ window.GameEngine = (() => {
             state.boss.hitFlash = 0.25;
             window.SoundFX.bossHit();
           } else {
-            window.SoundFX.collect();
+            window.SoundFX.collect(state.streak);
           }
           state.entities.splice(i, 1);
         } else if (hero.invulnTimer <= 0) {
           state.lives -= 1;
+          state.streak = 0;
           hero.invulnTimer = 1.6;
           spawnBurst(hero.x + HERO_W / 2, hero.y + HERO_H / 2, '#FA551D', 14);
           addPopup(hero.x + 10, hero.y - 10, 'OPA! REJEITO', '#FA551D');
@@ -578,13 +639,21 @@ window.GameEngine = (() => {
       if (pop.life <= 0) state.popups.splice(i, 1);
     }
 
-    // Fim da fase ou do Chefão
+    // Fim da fase → entra em modo comemoração (confetes + pose alegre + fanfarra)!
     if (state.mode === 'phase' && state.elapsed >= state.duration) {
-      state.paused = true;
-      window.SoundFX.quizCorrect();
-      if (callbacks.onTriggerQuiz) {
-        callbacks.onTriggerQuiz({ isBoss: false, phaseIndex: state.phaseIndex });
-      }
+      state.mode = 'celebrate';
+      state.celebrateTimer = 1.75;
+      state.entities = [];
+      state.hero.y = GROUND_Y - HERO_H;
+      state.hero.vy = 0;
+      state.hero.duckTimer = 0;
+      state.bannerTitle = '🎉 FASE SUPERADA!';
+      state.bannerSub = `${window.GAME_CONFIG.phases[state.phaseIndex].name} concluída com sucesso!`;
+      state.bannerTimer = 1.75;
+      spawnBurst(state.hero.x + HERO_W / 2, state.hero.y + 10, '#C8CE4A', 22);
+      spawnBurst(W / 2, 160, '#FA551D', 24);
+      window.SoundFX.phaseClear();
+      notifyHud();
       return;
     }
 
@@ -650,12 +719,14 @@ window.GameEngine = (() => {
     }
 
     // Herói
-    const isJumping = state.hero.y < GROUND_Y - HERO_H - 2;
-    const isDucking = state.hero.duckTimer > 0 && !isJumping;
+    const celebrating = state.mode === 'celebrate';
+    const isJumping = !celebrating && state.hero.y < GROUND_Y - HERO_H - 2;
+    const isDucking = !celebrating && state.hero.duckTimer > 0 && !isJumping;
     window.Sprites.drawHero(ctx, state.heroId, state.hero.x, state.hero.y, HERO_W, HERO_H, {
       animTime: state.animTime,
       isJumping,
       isDucking,
+      celebrating,
       hurtBlink: state.hero.invulnTimer > 0,
     });
 
