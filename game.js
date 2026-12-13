@@ -315,61 +315,59 @@ window.GameEngine = (() => {
   }
 
   function spawnPhaseWave() {
-    // Alterna padrões fáceis e divertidos: linha de recicláveis, arco de pulo, obstáculo baixo ou obstáculo alto (abaixar)
+    // Ondas mais fáceis e espaçadas: mais recicláveis para coletar, obstáculos bem telegrafados
     const roll = Math.random();
     const spawnX = W + 60;
 
-    if (roll < 0.42) {
-      // Fileira ou arco de 3 recicláveis (+10 cada)
+    if (roll < 0.56) {
+      // Fileira ou arco divertido de 3 recicláveis (+10 cada)
       const isHigh = Math.random() < 0.5;
       const baseType = COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)];
       for (let i = 0; i < 3; i++) {
-        const arc = isHigh ? Math.sin((i / 2) * Math.PI) * 70 + 68 : 16;
+        const arc = isHigh ? Math.sin((i / 2) * Math.PI) * 68 + 60 : 16;
         state.entities.push({
           kind: 'collectible',
           type: i === 1 ? COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)] : baseType,
-          x: spawnX + i * 68,
+          x: spawnX + i * 72,
           y: GROUND_Y - 52 - arc,
-          size: 48,
+          size: 50,
           vx: -state.speed,
           vy: 0,
         });
       }
-      state.spawnTimer = 1.25;
-    } else if (roll < 0.78) {
-      // Obstáculo no chão (pular!) + reciclável bônus acima
+      state.spawnTimer = 1.45;
+    } else if (roll < 0.84) {
+      // Obstáculo único no chão (fácil de pular) + reciclável bônus acima
       const obsType = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
       state.entities.push({
         kind: 'obstacle',
         type: obsType,
         x: spawnX,
-        y: GROUND_Y - 50,
-        size: 48,
+        y: GROUND_Y - 48,
+        size: 46,
         vx: -state.speed,
         vy: 0,
       });
-      if (Math.random() < 0.75) {
-        state.entities.push({
-          kind: 'collectible',
-          type: COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)],
-          x: spawnX + 2,
-          y: GROUND_Y - 155,
-          size: 48,
-          vx: -state.speed,
-          vy: 0,
-        });
-      }
-      state.spawnTimer = 1.35;
+      state.entities.push({
+        kind: 'collectible',
+        type: COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)],
+        x: spawnX + 2,
+        y: GROUND_Y - 150,
+        size: 50,
+        vx: -state.speed,
+        vy: 0,
+      });
+      state.spawnTimer = 1.65;
     } else {
-      // Obstáculo aéreo na altura da cabeça (abaixar!) + reciclável no chão
+      // Obstáculo aéreo bem espaçado (abaixar!) + reciclável no chão
       const obsType = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
       state.entities.push({
         kind: 'obstacle',
         type: obsType,
         x: spawnX,
-        y: GROUND_Y - 102,
-        size: 48,
-        vx: -state.speed * 1.04,
+        y: GROUND_Y - 104,
+        size: 46,
+        vx: -state.speed,
         vy: 0,
         aerial: true,
       });
@@ -378,36 +376,36 @@ window.GameEngine = (() => {
         type: COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)],
         x: spawnX + 10,
         y: GROUND_Y - 46,
-        size: 44,
-        vx: -state.speed * 1.04,
+        size: 46,
+        vx: -state.speed,
         vy: 0,
       });
-      state.spawnTimer = 1.4;
+      state.spawnTimer = 1.7;
     }
   }
 
   function spawnBossProjectile() {
-    // 58% chance de reciclável (encher barra de impacto), 42% rejeito (desviar)
-    const isCollectible = Math.random() < 0.58;
+    // 68% chance de reciclável (fácil e divertido encher a barra de impacto), 32% rejeito
+    const isCollectible = Math.random() < 0.68;
     const type = isCollectible
       ? COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)]
       : OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
 
     const lane = Math.random();
     let targetY = GROUND_Y - 50;
-    if (lane < 0.35) targetY = GROUND_Y - 145; // alto (pular para pegar / ficar embaixo para desviar)
-    else if (lane < 0.65) targetY = GROUND_Y - 98; // médio (abaixar se for rejeito)
+    if (lane < 0.35) targetY = GROUND_Y - 140;
+    else if (lane < 0.65) targetY = GROUND_Y - 98;
 
     state.entities.push({
       kind: isCollectible ? 'collectible' : 'obstacle',
       type,
       x: state.boss.x - 10,
       y: targetY,
-      size: 48,
-      vx: -(320 + Math.random() * 80),
+      size: 50,
+      vx: -(255 + Math.random() * 55),
       vy: 0,
     });
-    state.boss.throwTimer = state.boss.stunned > 0 ? 1.35 : 0.92;
+    state.boss.throwTimer = state.boss.stunned > 0 ? 1.4 : 1.05;
   }
 
   function update(dt) {
@@ -423,11 +421,24 @@ window.GameEngine = (() => {
 
     if (state.bannerTimer > 0) state.bannerTimer -= dt;
 
-    // Física do herói (pulo suave com coyote time e jump buffer)
+    // Física do herói (pulo generoso e fluido estilo plataforma clássico)
     const hero = state.hero;
     const onGround = hero.y >= GROUND_Y - HERO_H - 0.5;
     if (onGround) {
-      hero.coyoteTimer = 0.12;
+      hero.coyoteTimer = 0.14;
+      // Poeirinha animada de corrida atrás das botas
+      if (Math.random() < dt * 9) {
+        state.particles.push({
+          x: hero.x + 8,
+          y: GROUND_Y - 4,
+          vx: -65 - Math.random() * 40,
+          vy: -18 - Math.random() * 25,
+          life: 0.28,
+          maxLife: 0.28,
+          size: 3.5 + Math.random() * 2.5,
+          color: 'rgba(255, 253, 232, 0.75)',
+        });
+      }
     } else {
       hero.coyoteTimer = Math.max(0, hero.coyoteTimer - dt);
     }
@@ -437,15 +448,16 @@ window.GameEngine = (() => {
     if (hero.invulnTimer > 0) hero.invulnTimer -= dt;
 
     if (jumpBufferTimer > 0 && hero.coyoteTimer > 0) {
-      hero.vy = -660;
+      hero.vy = -700;
       hero.coyoteTimer = 0;
       hero.duckTimer = 0;
       jumpBufferTimer = 0;
+      spawnBurst(hero.x + HERO_W / 2, GROUND_Y - 4, '#FFFDE8', 6);
       window.SoundFX.jump();
     }
 
-    // Gravidade menor enquanto segura o toque (pulo maior)
-    const gravity = jumpHeld && hero.vy < 0 ? 1180 : 2100;
+    // Gravidade suave enquanto segura o toque (pulo maior estilo Super Mario)
+    const gravity = jumpHeld && hero.vy < 0 ? 1080 : 1920;
     hero.vy += gravity * dt;
     hero.y += hero.vy * dt;
     if (hero.y > GROUND_Y - HERO_H) {
@@ -456,7 +468,7 @@ window.GameEngine = (() => {
     // Spawns
     if (state.mode === 'phase') {
       state.spawnTimer -= dt;
-      if (state.spawnTimer <= 0 && state.elapsed < state.duration - 2.2) {
+      if (state.spawnTimer <= 0 && state.elapsed < state.duration - 2.0) {
         spawnPhaseWave();
       }
     } else if (state.mode === 'boss') {
@@ -467,8 +479,8 @@ window.GameEngine = (() => {
         spawnBossProjectile();
       }
 
-      // Pergunta-relâmpago no meio do confronto (impacto >= 45% ou 17s decorridos)
-      if (!state.boss.quizTriggered && (state.boss.impact >= 45 || state.elapsed >= 17)) {
+      // Pergunta-relâmpago no meio do confronto (impacto >= 45% ou 13s decorridos)
+      if (!state.boss.quizTriggered && (state.boss.impact >= 45 || state.elapsed >= 13)) {
         state.boss.quizTriggered = true;
         state.paused = true;
         if (callbacks.onTriggerQuiz) {

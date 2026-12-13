@@ -75,7 +75,7 @@ window.GAME_CONFIG = {
   ],
 
   // =========================================================================
-  // FASES DO JOGO (3 fases + Super Chefão)
+  // FASES DO JOGO (3 fases curtas e acessíveis + Super Chefão)
   // =========================================================================
   phases: [
     {
@@ -83,8 +83,8 @@ window.GAME_CONFIG = {
       name: 'Fase 1: A Sede',
       location: 'Av. dos Alpes · Goiânia',
       theme: 'Separação na fonte e acondicionamento',
-      durationSec: 42,
-      speed: 280,
+      durationSec: 24,
+      speed: 235,
       bgType: 'sede',
       fixedQuestionId: 1,
     },
@@ -93,8 +93,8 @@ window.GAME_CONFIG = {
       name: 'Fase 2: O Caminho da Coleta',
       location: 'Trajeto quinzenal até o galpão',
       theme: 'Logística quinzenal — 65 coletas em 3 anos',
-      durationSec: 46,
-      speed: 315,
+      durationSec: 26,
+      speed: 260,
       bgType: 'caminho',
       fixedQuestionId: 2,
     },
@@ -103,8 +103,8 @@ window.GAME_CONFIG = {
       name: 'Fase 3: O Galpão Beija-Flor',
       location: 'Cooperativa Beija-Flor',
       theme: 'Triagem e geração de renda',
-      durationSec: 50,
-      speed: 345,
+      durationSec: 28,
+      speed: 280,
       bgType: 'galpao',
       fixedQuestionId: 3,
     },
@@ -113,7 +113,7 @@ window.GAME_CONFIG = {
   boss: {
     name: 'Super Chefão do Desperdício',
     subtitle: 'Desafio Bônus Final',
-    durationSec: 38,
+    durationSec: 28,
     fixedQuestionId: 16,
   },
 
