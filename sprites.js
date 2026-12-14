@@ -53,6 +53,7 @@ window.Sprites = (() => {
       shieldActive = false,
       magnetActive = false,
       dizzyTimer = 0,
+      heldItem = null,
     } = state || {};
 
     const bank = heroImages[heroId] || heroImages.ze_coleta;
@@ -162,6 +163,11 @@ window.Sprites = (() => {
       const lbl = comboMult >= 4 ? '💥 4X 💥' : comboMult === 3 ? '⚡ 3X ⚡' : '★ 2X ★';
       ctx.strokeText(lbl, 0, fy);
       ctx.fillText(lbl, 0, fy);
+    }
+
+    // Item capturado na mão do herói (pronto para LANÇAR de volta no Chefão!)
+    if (heldItem) {
+      drawCollectible(ctx, heldItem, 16, -visualH * 0.68, 42, animTime);
     }
 
     ctx.restore();

@@ -14,7 +14,7 @@
 <body>
   <div class="app-shell">
 
-    <!-- 1. TELA DE ABERTURA (sem engrenagem pública — admin via #admin ou 5 toques no selo) -->
+    <!-- 1. TELA DE ABERTURA -->
     <section id="screen-home" class="screen active">
       <button id="btn-mute-home" class="top-right-sound" title="Ativar/Desativar som" aria-label="Som">🔊</button>
       <div class="brand-header">
@@ -26,12 +26,12 @@
       <div class="daily-goal-banner">🎯 Meta de hoje: <strong>800 pontos</strong> — você consegue bater?</div>
 
       <div class="hero-showcase">
-        <img id="showcase-ze" alt="Zé Coleta" />
-        <img id="showcase-maria" alt="Maria Latinha" />
+        <img id="showcase-ze" alt="Avatar Coletor" />
+        <img id="showcase-maria" alt="Avatar Coletora" />
       </div>
 
       <p style="text-align:center;font-size:0.9rem;color:#3E4F3B;line-height:1.45;margin:8px 0 4px;">
-        Escolha <strong>Zé Coleta</strong> ou <strong>Maria Latinha</strong>, atravessando da Sede até o Galpão Beija-Flor. Colete recicláveis, desvie de rejeitos e encare o <strong>Super Chefão do Desperdício</strong>!
+        <strong>Você é o herói da coleta!</strong> Cadastre seu nome, escolha seu avatar e atravesse da Sede até o Galpão Beija-Flor para encarar o <strong>Super Chefão do Desperdício</strong>!
       </p>
 
       <div id="home-player-wrap" style="text-align:center;"></div>
@@ -51,12 +51,12 @@
       </div>
     </section>
 
-    <!-- 2. CADASTRO MÍNIMO (NOME + ÁREA) -->
+    <!-- 2. CADASTRO MÍNIMO (NOME + ÁREA + FOTO OPCIONAL) -->
     <section id="screen-register" class="screen">
       <span class="pill green">CADASTRO RÁPIDO</span>
       <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">QUEM VAI JOGAR?</h2>
-      <p style="font-size:0.88rem;color:#4C5D49;margin:6px 0 16px;">
-        Só seu nome e sua área na Localiza Urbanismo — sem e-mail, CPF ou senha. Fica salvo no seu celular!
+      <p style="font-size:0.88rem;color:#4C5D49;margin:6px 0 14px;">
+        Você é o herói da partida! Só seu nome e sua área na Localiza Urbanismo — sem e-mail, CPF ou senha.
       </p>
 
       <form id="form-register">
@@ -68,37 +68,56 @@
           <label for="input-area">Área de trabalho</label>
           <select id="input-area" required></select>
         </div>
+
+        <!-- Foto opcional com recorte circular (Frente 4) -->
+        <div class="photo-upload-box">
+          <div id="photo-preview-wrap" class="photo-preview-circle">
+            <img id="photo-preview-img" alt="Prévia da foto" style="display:none;" />
+            <span id="photo-preview-placeholder">📷</span>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <input id="input-photo" type="file" accept="image/*" style="display:none;" />
+            <button type="button" id="btn-pick-photo" class="btn btn-ghost" style="padding:8px 12px;font-size:0.84rem;">
+              📷 Adicionar minha foto (opcional)
+            </button>
+            <button type="button" id="btn-remove-photo" class="small-link" style="display:none;color:#DC2626;margin-top:4px;">
+              Remover foto
+            </button>
+            <p class="photo-consent">
+              Sua foto aparece no ranking e no card para compartilhar. Você pode jogar sem foto.
+            </p>
+          </div>
+        </div>
+
         <div class="btn-stack">
-          <button type="submit" class="btn btn-primary">ESCOLHER HERÓI →</button>
+          <button type="submit" class="btn btn-primary">ESCOLHER AVATAR →</button>
           <button type="button" id="btn-back-home-reg" class="btn btn-ghost">Voltar</button>
         </div>
       </form>
     </section>
 
-    <!-- 3. ESCOLHA DO HERÓI -->
+    <!-- 3. ESCOLHA DO AVATAR (sem nome fixo — o nome do herói é o nome do colaborador!) -->
     <section id="screen-hero" class="screen">
-      <span class="pill">ESCOLHA SEU HERÓI</span>
-      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">QUEM VAI PARA A COLETA?</h2>
+      <span class="pill">ESCOLHA SEU AVATAR</span>
+      <h2 id="hero-screen-title" style="font-size:2rem;color:#273E24;margin-top:8px;">ESCOLHA SEU AVATAR</h2>
       <p style="font-size:0.86rem;color:#4C5D49;margin:4px 0 10px;">
-        Mesma jogabilidade — seu personagem fica salvo e aparece ao lado do seu nome no ranking!
+        Mesma jogabilidade — o personagem corre com o <strong>seu nome</strong>!
       </p>
 
       <div class="hero-grid">
         <div class="hero-card selected" data-hero="ze_coleta">
-          <img id="card-img-ze" alt="Zé Coleta" />
-          <h3>Zé Coleta</h3>
-          <span class="role">Coletor</span>
-          <p>Rápido na coleta e craque na separação!</p>
+          <img id="card-img-ze" alt="Avatar Coletor" />
+          <h3>Coletor</h3>
+          <p>Ágil na coleta e craque na separação!</p>
         </div>
         <div class="hero-card" data-hero="maria_latinha">
-          <img id="card-img-maria" alt="Maria Latinha" />
-          <h3>Maria Latinha</h3>
-          <span class="role">Coletora</span>
+          <img id="card-img-maria" alt="Avatar Coletora" />
+          <h3>Coletora</h3>
           <p>Olho vivo para nenhum reciclável escapar!</p>
         </div>
       </div>
 
-      <button id="btn-confirm-hero" class="btn btn-primary">CONFIRMAR HERÓI →</button>
+      <button id="btn-confirm-hero" class="btn btn-primary">CONFIRMAR AVATAR →</button>
     </section>
 
     <!-- 4. COMO JOGAR + COMO PONTUA -->
@@ -111,33 +130,32 @@
         <div class="howto-item">
           <div class="howto-icon">👆</div>
           <strong>PULAR / ABAIXAR</strong>
-          <span>Toque para pular (segure = pula mais alto) e deslize para baixo para abaixar.</span>
+          <span>Nas fases: pule os baixos e segure ABAIXAR sob os altos. No Chefão: só PULAR e LANÇAR!</span>
         </div>
         <div class="howto-item">
           <div class="howto-icon">♻️</div>
           <strong>COLETE (+10)</strong>
-          <span>Papel, PET, plástico, vidro, latinha + itens especiais (⭐ ouro, 🧲 ímã, 🛡️ escudo, ❤️ vida).</span>
+          <span>Recicláveis + itens especiais (⭐ ouro, 💎 raro, 🧲 ímã, 🛡️ escudo, ❤️ vida).</span>
         </div>
         <div class="howto-item">
-          <div class="howto-icon">⚠️</div>
-          <strong>DESVIE (−1 ❤️)</strong>
-          <span>Rejeitos têm forma pontiaguda com “!”: comida, guardanapo/isopor sujo, pilha e saco.</span>
+          <div class="howto-icon">🎯</div>
+          <strong>SUPER CHEFÃO</strong>
+          <span>Capture os recicláveis arremessados e aperte <strong>LANÇAR</strong> para jogar de volta!</span>
         </div>
       </div>
 
-      <!-- Telinha "Como pontua" (Item 8 + Rodada 3) -->
       <div class="scoring-card">
         <strong>📊 COMO PONTUA</strong>
         <ul>
           <li>Reciclável: <strong>+10 pts</strong> · Combo progressivo: <strong>2× → 3× → 4×</strong>! · Raro/Dourado: <strong>+50 a +100 pts</strong></li>
-          <li>Quiz rápido vale mais: <strong>+50 pts + bônus de velocidade</strong> (Chefão: <strong>+100 + bônus</strong>)</li>
-          <li>Super Chefão: colete para carregar a lixeira e clique em <strong>LANÇAR</strong> (+250 + bônus de tempo!)</li>
-          <li>Corações renovam a cada fase (viram ⭐ no ranking) · Morrer zera <strong>apenas</strong> a fase atual</li>
+          <li>Quiz entre fases (com barra de tempo): <strong>+50 acerto + até +30 por rapidez</strong></li>
+          <li>Super Chefão: capture e lance de volta até capturar a pilha (<strong>+250 + bônus de tempo</strong>)</li>
+          <li>Corações renovam a cada fase (viram ⭐ no ranking) · Morrer na fase zera apenas a fase atual</li>
         </ul>
       </div>
 
       <div class="keyboard-hint" style="margin-top:10px;">
-        ⌨️ <strong>No computador:</strong> <strong>Espaço/↑</strong> pular · <strong>↓</strong> segurar para abaixar · <strong>Enter/F</strong> lançar lixeira no Chefão.
+        ⌨️ <strong>No computador:</strong> <strong>Espaço/↑</strong> pular · <strong>↓</strong> segurar para abaixar · <strong>Enter/F</strong> lançar no Chefão.
       </div>
 
       <button id="btn-start-game" class="btn btn-primary" style="margin-top:14px;">COMEÇAR! 🚀</button>
@@ -147,6 +165,7 @@
     <section id="screen-game" class="screen screen-wide">
       <div class="game-hud">
         <div class="hud-group">
+          <span id="hud-player-name" class="hud-player-pill"></span>
           <span id="hud-hearts" class="hud-hearts">❤️❤️❤️</span>
           <span id="hud-score" class="hud-score">0 PTS</span>
           <span id="hud-buffs" class="hud-buffs"></span>
@@ -167,16 +186,15 @@
         <canvas id="game-canvas"></canvas>
       </div>
 
-      <!-- Botão grande LANÇAR LIXEIRA (visível no Super Chefão) -->
-      <button id="btn-throw-bin" class="btn-throw-bin" style="display:none;">
-        <span class="throw-label">🗑️ LANÇAR LIXEIRA!</span>
-        <span id="throw-charge-txt" class="throw-sub">CARGA: 0% (COLETE RECICLÁVEIS)</span>
-      </button>
-
+      <!-- Controles: nas fases = ABAIXAR + PULAR; no Chefão = apenas LANÇAR + PULAR (2 botões!) -->
       <div class="touch-controls">
         <button id="btn-touch-duck" class="touch-btn">
           <span class="touch-main">⬇ ABAIXAR</span>
           <span class="touch-sub">SEGURE OU DESLIZE</span>
+        </button>
+        <button id="btn-throw-bin" class="touch-btn btn-throw-inline" style="display:none;">
+          <span class="touch-main">🎯 LANÇAR</span>
+          <span id="throw-charge-txt" class="touch-sub">CAPTURE UM RECICLÁVEL</span>
         </button>
         <button id="btn-touch-jump" class="touch-btn jump">
           <span class="touch-main">⬆ PULAR</span>
@@ -185,10 +203,12 @@
       </div>
     </section>
 
-    <!-- 6. RESULTADO DA SESSÃO -->
+    <!-- 6. RESULTADO DA SESSÃO + CARD VISUAL DE COMPARTILHAMENTO -->
     <section id="screen-result" class="screen">
       <span class="pill">RESULTADO DA PARTIDA</span>
-      <h2 id="res-title" style="font-size:2.1rem;color:#273E24;margin-top:8px;">MISSÃO CONCLUÍDA!</h2>
+      <h2 id="res-title" style="font-size:2rem;color:#273E24;margin-top:8px;">MISSÃO CONCLUÍDA!</h2>
+      <div id="res-player-badge" class="res-player-badge"></div>
+      <p id="res-boss-msg" class="res-boss-msg" style="display:none;"></p>
 
       <div id="res-daily-goal" class="daily-goal-banner" style="margin-top:10px;"></div>
 
@@ -202,7 +222,7 @@
           <div class="lbl">Recicláveis</div>
         </div>
         <div class="stat-box">
-          <div id="res-quiz" class="num">0/4</div>
+          <div id="res-quiz" class="num">0/3</div>
           <div class="lbl">Quiz</div>
         </div>
       </div>
@@ -217,12 +237,19 @@
       <div id="res-nudge" class="nudge-box"></div>
       <div id="res-area-nudge" class="nudge-box" style="border-color:var(--indigo);color:var(--indigo);background:#EEF2FF;display:none;"></div>
 
+      <!-- Prévia do Card Story 1080x1920 (Frente 5) -->
+      <div id="share-card-box" class="share-card-box" style="display:none;">
+        <img id="share-card-preview-img" alt="Card do seu resultado para compartilhar" />
+        <div class="share-card-caption">Seu card Story (1080×1920) pronto para WhatsApp e redes!</div>
+      </div>
+
       <div id="result-actions" class="btn-stack">
-        <button id="btn-play-again" class="btn btn-primary">🔄 JOGAR DE NOVO (SUBIR NO RANKING)</button>
+        <button id="btn-share-result" class="btn btn-whatsapp">📲 COMPARTILHAR MEU RESULTADO</button>
         <div class="btn-row" style="margin-top:0;">
-          <button id="btn-share-whatsapp" class="btn btn-whatsapp" style="font-size:1.02rem;">📲 WHATSAPP</button>
-          <button id="btn-copy-link-result" class="btn btn-secondary" style="font-size:1.02rem;">📋 COPIAR LINK</button>
+          <button id="btn-download-card" class="btn btn-secondary" style="font-size:1rem;">⬇ BAIXAR IMAGEM</button>
+          <button id="btn-copy-link-result" class="btn btn-secondary" style="font-size:1rem;">📋 COPIAR LINK</button>
         </div>
+        <button id="btn-play-again" class="btn btn-primary">🔄 JOGAR DE NOVO (SUBIR NO RANKING)</button>
         <div class="btn-row" style="margin-top:0;">
           <button id="btn-see-ranking" class="btn btn-secondary">🏆 RANKING</button>
           <button id="btn-see-invite" class="btn btn-indigo">📊 APRESENTAÇÃO</button>
@@ -230,7 +257,7 @@
       </div>
     </section>
 
-    <!-- 7. RANKING GERAL + POR ÁREA (sem aviso de modo teste) -->
+    <!-- 7. RANKING GERAL + POR ÁREA -->
     <section id="screen-ranking" class="screen">
       <span class="pill green">COMPETIÇÃO SAUDÁVEL</span>
       <h2 style="font-size:2rem;color:#273E24;margin-top:6px;">RANKING LOCALIZA RECICLA</h2>
@@ -274,7 +301,7 @@
       </div>
     </section>
 
-    <!-- 9. PAINEL ADMIN (acesso oculto via #admin ou 5 toques no selo da tela inicial) -->
+    <!-- 9. PAINEL ADMIN -->
     <section id="screen-admin" class="screen">
       <span class="pill indigo">ÁREA ADMINISTRATIVA · CICLOTRASH</span>
       <h2 style="font-size:1.9rem;color:#273E24;margin-top:8px;">PAINEL DO RANKING</h2>
@@ -372,11 +399,11 @@
     </div>
   </div>
 
-  <!-- OVERLAY DE FASE SUPERADA (COMEMORAÇÃO + QUADRO DE ITENS) -->
+  <!-- OVERLAY DE FASE SUPERADA -->
   <div id="overlay-phase-clear" class="overlay">
     <div class="quiz-card phase-clear-card">
       <div class="phase-clear-top">
-        <img id="pc-hero-img" class="pc-hero-img" alt="Herói comemorando" />
+        <img id="pc-hero-img" class="pc-hero-img" alt="Avatar comemorando" />
         <div>
           <span class="pill">🎉 FASE SUPERADA!</span>
           <h2 id="pc-phase-name">FASE 1 CONCLUÍDA</h2>
@@ -409,16 +436,17 @@
     </div>
   </div>
 
-  <!-- OVERLAY DO QUIZ -->
+  <!-- OVERLAY DO QUIZ (com barrinha de tempo visível em TODOS os quizzes!) -->
   <div id="overlay-quiz" class="overlay">
     <div class="quiz-card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
         <span id="quiz-badge" class="pill">QUIZ</span>
-        <span id="quiz-timer-badge" class="pill indigo" style="display:none;">⚡ 12s</span>
+        <span id="quiz-timer-badge" class="pill green">⏱️ 12s</span>
       </div>
-      <div id="quiz-timer-bar-wrap" class="quiz-timer-bar-wrap" style="display:none;">
+      <div id="quiz-timer-bar-wrap" class="quiz-timer-bar-wrap">
         <div id="quiz-timer-bar" class="quiz-timer-bar"></div>
       </div>
+      <p class="quiz-speed-hint">⚡ Responder mais rápido vale mais pontos! (+50 acerto + até +30 rapidez)</p>
       <h2 id="quiz-title">ATITUDE AMBIENTAL</h2>
       <p id="quiz-question" class="quiz-question"></p>
       <div id="quiz-options" class="quiz-options"></div>
@@ -433,6 +461,7 @@
   <script src="sound.js"></script>
   <script src="sprites.js"></script>
   <script src="backend.js"></script>
+  <script src="share-card.js"></script>
   <script src="game.js"></script>
   <script src="app.js"></script>
 </body>

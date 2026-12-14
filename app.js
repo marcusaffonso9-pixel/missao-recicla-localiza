@@ -1,9 +1,10 @@
 /**
- * Controlador de Telas — Missão Recicla: Localiza Urbanismo (Rodada 2)
- * - Quiz com rótulo fiel à fase atual + feedback educativo ao errar (sem "Isso!")
- * - Fórmula exata "faltam X pts" (geral e 1º da área) + meta diária 800 pts
- * - Placar por área com barra visual + campeão da área destacado
- * - Tutorial jogável de 10s na primeira partida + botão Copiar Link + som na Home
+ * Controlador de Telas — Missão Recicla: Localiza Urbanismo (Rodada 4)
+ * 1) Chefão com 2 botões (PULAR + LANÇAR), zero quiz no meio, mensagem acolhedora no fim do tempo
+ * 2) Barrinha de tempo verde->laranja + bônus explícito em TODOS os quizzes (só entre fases)
+ * 3) O personagem é o colaborador (nome na partida, tela final, ranking e card)
+ * 4) Foto opcional com recorte circular (<=256x256 JPEG) no cadastro, ranking e card
+ * 5) Card Story 1080x1920 com Web Share API (imagem anexada) + Baixar imagem + texto limpo
  */
 (() => {
   const $ = (sel) => document.querySelector(sel);
@@ -14,14 +15,17 @@
 
   let currentPlayer = null;
   let selectedHeroId = 'ze_coleta';
+  let draftPhotoUrl = '';
   let sessionQuestionIds = [];
   let factIndex = Math.floor(Math.random() * window.GAME_CONFIG.impactFacts.length);
   let activeQuizContext = null;
   let pendingPhaseClearIndex = null;
   let adminUnlocked = false;
   let sessionsPlayedThisDevice = Number(localStorage.getItem('mr_runs_count') || '0');
-  let bossQuizInterval = null;
-  let lastSessionScore = 0;
+  let quizTimerInterval = null;
+
+  let lastSessionSummary = { score: 0, rank: 1 };
+  let lastShareCard = null; // { dataUrl, blob }
 
   let secretTapCount = 0;
   let secretTapResetTimer = null;
@@ -69,6 +73,57 @@
     return selectedHeroId === 'maria_latinha' ? 'maria_latinha' : 'ze_coleta';
   }
 
+  function getPlayerPortraitUrl(player) {
+    if (player && (player.photoUrl || player.photo_url)) {
+      return player.photoUrl || player.photo_url;
+    }
+    return window.Sprites.getHeroAvatar((player && player.hero) || getActiveHeroId());
+  }
+
+  // Recorte circular centralizado em 256x256 JPEG leve (Frente 4)
+  function processPhotoFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Erro ao ler imagem'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagem inválida'));
+        img.onload = () => {
+          const size = 256;
+          const c = document.createElement('canvas');
+          c.width = size;
+          c.height = size;
+          const ctx = c.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(c.toDataURL('image/jpeg', 0.8));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function syncPhotoPreviewUI(url) {
+    draftPhotoUrl = url || '';
+    const img = $('#photo-preview-img');
+    const ph = $('#photo-preview-placeholder');
+    const rm = $('#btn-remove-photo');
+    if (draftPhotoUrl) {
+      img.src = draftPhotoUrl;
+      img.style.display = 'block';
+      ph.style.display = 'none';
+      rm.style.display = 'inline-block';
+    } else {
+      img.style.display = 'none';
+      img.src = '';
+      ph.style.display = 'block';
+      rm.style.display = 'none';
+    }
+  }
+
   function populateAreas() {
     const sel = $('#input-area');
     sel.innerHTML = '<option value="">Selecione sua área...</option>';
@@ -113,19 +168,22 @@
     const howtoChip = $('#howto-hero-chip');
 
     if (currentPlayer) {
-      const heroId = getActiveHeroId();
-      const hero = window.GAME_CONFIG.heroes[heroId] || window.GAME_CONFIG.heroes.ze_coleta;
+      const portrait = getPlayerPortraitUrl(currentPlayer);
+      const isPhoto = Boolean(currentPlayer.photoUrl);
+      const imgStyle = isPhoto ? 'object-fit:cover;' : 'object-fit:contain;background:#FFF;';
+
       wrap.innerHTML = `
         <div class="player-chip">
-          <img src="${window.Sprites.getHeroAvatar(hero.id)}" alt="${hero.name}" style="object-fit:contain;background:#FFF;" />
-          <span>${escapeHtml(currentPlayer.name)} · ${escapeHtml(currentPlayer.area)} (${hero.name})</span>
+          <img src="${portrait}" alt="${escapeHtml(currentPlayer.name)}" style="${imgStyle}" />
+          <span><strong>${escapeHtml(currentPlayer.name)}</strong> · ${escapeHtml(currentPlayer.area)}</span>
         </div>
-        <div><button class="small-link" id="btn-switch-player">Trocar jogador / personagem</button></div>
+        <div><button class="small-link" id="btn-switch-player">Editar cadastro / foto / avatar</button></div>
       `;
       $('#btn-switch-player').addEventListener('click', () => {
         window.SoundFX.click();
         $('#input-name').value = currentPlayer.name;
         $('#input-area').value = currentPlayer.area;
+        syncPhotoPreviewUI(currentPlayer.photoUrl || '');
         syncHeroCardSelection();
         showScreen('screen-register');
       });
@@ -133,9 +191,9 @@
       if (howtoChip) {
         howtoChip.innerHTML = `
           <div class="player-chip" style="margin-bottom:8px;">
-            <img src="${window.Sprites.getHeroAvatar(hero.id)}" alt="${hero.name}" style="object-fit:contain;background:#FFF;" />
-            <span>Jogando com <strong>${hero.name}</strong></span>
-            <button class="small-link" id="btn-howto-change-hero" style="margin-left:4px;">Trocar</button>
+            <img src="${portrait}" alt="${escapeHtml(currentPlayer.name)}" style="${imgStyle}" />
+            <span>Herói: <strong>${escapeHtml(currentPlayer.name)}</strong></span>
+            <button class="small-link" id="btn-howto-change-hero" style="margin-left:4px;">Trocar avatar</button>
           </div>
         `;
         $('#btn-howto-change-hero').addEventListener('click', () => {
@@ -157,21 +215,23 @@
       updatePlayerChips();
       showScreen('screen-howto');
     } else {
+      syncPhotoPreviewUI('');
       showScreen('screen-register');
     }
   }
 
-  function pickQuestionForStage(isBoss, phaseIndex) {
+  function pickQuestionForStage(phaseIndex) {
     const bank = window.GAME_CONFIG.quizBank;
     let preferredId = null;
 
     if (sessionsPlayedThisDevice === 0) {
-      preferredId = isBoss ? window.GAME_CONFIG.boss.fixedQuestionId : window.GAME_CONFIG.phases[phaseIndex].fixedQuestionId;
+      preferredId = window.GAME_CONFIG.phases[phaseIndex].fixedQuestionId;
     }
 
     let q = preferredId ? bank.find((item) => item.id === preferredId && !sessionQuestionIds.includes(item.id)) : null;
 
     if (!q) {
+      // Só perguntas de fase (exclui #16 que era do chefão ou inclui todas do banco variado)
       const pool = bank.filter((item) => !sessionQuestionIds.includes(item.id));
       q = pool[Math.floor(Math.random() * pool.length)] || bank[0];
     }
@@ -180,32 +240,28 @@
     return q;
   }
 
-  function clearBossQuizTimer() {
-    if (bossQuizInterval) {
-      clearInterval(bossQuizInterval);
-      bossQuizInterval = null;
+  function clearQuizTimer() {
+    if (quizTimerInterval) {
+      clearInterval(quizTimerInterval);
+      quizTimerInterval = null;
     }
-    $('#quiz-timer-badge').style.display = 'none';
-    $('#quiz-timer-bar-wrap').style.display = 'none';
   }
 
-  // Item 4: rótulo sempre fiel à fase atual + feedback educativo sem "Isso!" quando erra
   function cleanExplanationForWrong(rawFeedback) {
     return String(rawFeedback || '')
       .replace(/^(Isso!|Quinzenal!|Sim!)\s*/i, '')
       .trim();
   }
 
-  function openQuizModal({ isBoss, phaseIndex }) {
-    clearBossQuizTimer();
-    activeQuizContext = { isBoss, phaseIndex };
-    const q = pickQuestionForStage(isBoss, phaseIndex);
-    const phaseCfg = !isBoss ? window.GAME_CONFIG.phases[phaseIndex] : null;
+  // Frente 2: Barrinha de tempo visível (verde -> laranja) em TODOS os quizzes (só entre fases!)
+  function openQuizModal({ phaseIndex }) {
+    clearQuizTimer();
+    activeQuizContext = { phaseIndex };
+    const q = pickQuestionForStage(phaseIndex);
+    const phaseCfg = window.GAME_CONFIG.phases[phaseIndex];
 
-    $('#quiz-badge').textContent = isBoss
-      ? '⚡ PERGUNTA-RELÂMPAGO DO CHEFÃO'
-      : `QUIZ · ${phaseCfg ? phaseCfg.name.toUpperCase() : `FASE ${phaseIndex + 1}`}`;
-    $('#quiz-title').textContent = isBoss ? 'GOLPE ESPECIAL!' : 'ATITUDE AMBIENTAL';
+    $('#quiz-badge').textContent = `QUIZ · ${phaseCfg ? phaseCfg.name.toUpperCase() : `FASE ${phaseIndex + 1}`}`;
+    $('#quiz-title').textContent = 'ATITUDE AMBIENTAL';
     $('#quiz-question').textContent = q.pergunta;
 
     const fb = $('#quiz-feedback');
@@ -223,30 +279,32 @@
     const optsWrap = $('#quiz-options');
     optsWrap.innerHTML = '';
     let answered = false;
+
+    const totalMs = 12000;
     const quizOpenedAt = performance.now();
+    const timerBadge = $('#quiz-timer-badge');
+    const timerBar = $('#quiz-timer-bar');
+    timerBadge.textContent = '⏱️ 12s';
+    timerBar.style.width = '100%';
+    timerBar.className = 'quiz-timer-bar';
 
     const finalizeAnswer = (chosenBtn, isCorrect, timedOut = false) => {
       if (answered) return;
       answered = true;
-      clearBossQuizTimer();
+      clearQuizTimer();
       $$('.quiz-opt').forEach((b) => (b.disabled = true));
 
       const correctIdx = indexed.findIndex((o) => o.isCorrect);
       const correctText = correctIdx >= 0 ? indexed[correctIdx].text : '';
-      const elapsedSec = (performance.now() - quizOpenedAt) / 1000;
-      const maxSpeedWindow = isBoss ? 12 : 10;
-      const maxSpeedBonus = isBoss ? 40 : 30;
-      const speedBonus = isCorrect
-        ? Math.max(0, Math.round(((maxSpeedWindow - Math.min(maxSpeedWindow, elapsedSec)) / maxSpeedWindow) * maxSpeedBonus))
-        : 0;
+      const elapsedMs = Math.min(totalMs, performance.now() - quizOpenedAt);
+      const leftRatio = Math.max(0, (totalMs - elapsedMs) / totalMs);
+      const speedBonus = isCorrect ? Math.round(leftRatio * 30) : 0;
 
       if (isCorrect && chosenBtn) {
         chosenBtn.classList.add('correct');
         window.SoundFX.quizCorrect();
-        const totalPts = (isBoss ? 100 : 50) + speedBonus;
-        const speedTxt = speedBonus > 0 ? ` (+${speedBonus} rapidez!)` : '';
-        const bonusTxt = isBoss ? `+${totalPts} pts${speedTxt} · Lixeira 100%!` : `+${totalPts} pts${speedTxt}`;
-        fb.textContent = `✅ Mandou bem! (${bonusTxt}) ${q.feedback}`;
+        const totalPts = 50 + speedBonus;
+        fb.textContent = `✅ +50 acerto +${speedBonus} rapidez = +${totalPts} pts! ${q.feedback}`;
       } else {
         if (chosenBtn) chosenBtn.classList.add('wrong');
         if (correctIdx >= 0) optsWrap.children[correctIdx].classList.add('correct');
@@ -254,12 +312,12 @@
         const expl = cleanExplanationForWrong(q.feedback);
         fb.textContent = timedOut
           ? `⏱️ Tempo esgotado! A resposta certa é "${correctText}". ${expl}`
-          : `💡 Quase lá! A resposta certa é "${correctText}". ${expl}`;
+          : `💡 A resposta certa é "${correctText}". ${expl}`;
       }
       fb.classList.add('show');
       $('#btn-quiz-next').style.display = 'inline-flex';
 
-      window.GameEngine.applyQuizResult(isCorrect, isBoss, speedBonus);
+      window.GameEngine.applyQuizResult(isCorrect, false, speedBonus);
       window.GameBackend.recordQuizAnswer({
         questionId: q.id,
         correct: isCorrect,
@@ -276,26 +334,22 @@
       optsWrap.appendChild(btn);
     });
 
-    if (isBoss) {
-      const totalMs = 12000;
-      const startMs = performance.now();
-      const badge = $('#quiz-timer-badge');
-      const barWrap = $('#quiz-timer-bar-wrap');
-      const bar = $('#quiz-timer-bar');
-      badge.style.display = 'inline-block';
-      barWrap.style.display = 'block';
-      badge.textContent = '⚡ 12s';
-      bar.style.width = '100%';
-
-      bossQuizInterval = setInterval(() => {
-        const left = Math.max(0, totalMs - (performance.now() - startMs));
-        badge.textContent = `⚡ ${Math.ceil(left / 1000)}s`;
-        bar.style.width = `${(left / totalMs) * 100}%`;
-        if (left <= 0) {
-          finalizeAnswer(null, false, true);
-        }
-      }, 100);
-    }
+    quizTimerInterval = setInterval(() => {
+      const leftMs = Math.max(0, totalMs - (performance.now() - quizOpenedAt));
+      const pct = (leftMs / totalMs) * 100;
+      timerBadge.textContent = `⏱️ ${Math.ceil(leftMs / 1000)}s`;
+      timerBar.style.width = `${pct}%`;
+      if (pct <= 33) {
+        timerBar.className = 'quiz-timer-bar urgent';
+      } else if (pct <= 60) {
+        timerBar.className = 'quiz-timer-bar warn';
+      } else {
+        timerBar.className = 'quiz-timer-bar';
+      }
+      if (leftMs <= 0) {
+        finalizeAnswer(null, false, true);
+      }
+    }, 80);
 
     $('#overlay-quiz').classList.add('active');
   }
@@ -337,14 +391,10 @@
 
   function closeQuizAndContinue() {
     window.SoundFX.click();
-    clearBossQuizTimer();
+    clearQuizTimer();
     $('#overlay-quiz').classList.remove('active');
     if (!activeQuizContext) return;
-    if (activeQuizContext.isBoss) {
-      window.GameEngine.resume();
-    } else {
-      window.GameEngine.continueAfterPhaseQuiz();
-    }
+    window.GameEngine.continueAfterPhaseQuiz();
     activeQuizContext = null;
   }
 
@@ -356,6 +406,7 @@
       currentPlayer.hero = heroId;
       window.GameBackend.savePlayer(currentPlayer);
     }
+    $('#hud-player-name').textContent = currentPlayer ? currentPlayer.name : '';
     const runTutorial = !localStorage.getItem('mr_tut_done');
     showScreen('screen-game');
     window.GameEngine.startSession(heroId, { runTutorial });
@@ -375,10 +426,13 @@
     }, 1200);
   }
 
+  function buildShareText(name, score, rank) {
+    return `Eu, ${name}, fiz ${score} pontos e estou em #${rank} no ranking do Missão Recicla: Localiza Urbanismo! Joga também: ${PUBLIC_URL}`;
+  }
+
   async function handleSessionFinish(stats) {
     sessionsPlayedThisDevice += 1;
     localStorage.setItem('mr_runs_count', String(sessionsPlayedThisDevice));
-    lastSessionScore = stats.score;
 
     const heroId = getActiveHeroId();
     await window.GameBackend.recordSession({
@@ -393,6 +447,7 @@
       stars: stats.stars || 0,
       heartsRemaining: stats.heartsRemaining || 0,
       totalTimeSec: stats.totalTimeSec || 0,
+      photoUrl: currentPlayer.photoUrl || '',
     });
 
     const data = await window.GameBackend.getRankings();
@@ -403,14 +458,33 @@
     const myRank = myPosIdx >= 0 ? myPosIdx + 1 : 1;
     const myBestScore = myPosIdx >= 0 ? data.generalAll[myPosIdx].score : stats.score;
 
+    lastSessionSummary = { score: stats.score, rank: myRank };
+
+    // Nome do colaborador em destaque na tela final (Frente 3)
     $('#res-title').textContent = stats.bossDefeated
-      ? 'SUPER CHEFÃO CAPTURADO!'
-      : 'MISSÃO CONCLUÍDA!';
+      ? `MANDOU BEM, ${currentPlayer.name.toUpperCase()}!`
+      : `MISSÃO CONCLUÍDA, ${currentPlayer.name.toUpperCase()}!`;
+
+    const portrait = getPlayerPortraitUrl(currentPlayer);
+    const imgStyle = currentPlayer.photoUrl ? 'object-fit:cover;' : 'object-fit:contain;background:#FFF;';
+    $('#res-player-badge').innerHTML = `
+      <img src="${portrait}" alt="${escapeHtml(currentPlayer.name)}" style="${imgStyle}" />
+      <span>${escapeHtml(currentPlayer.name)} · ${escapeHtml(currentPlayer.area)} · #${myRank} no ranking</span>
+    `;
+
+    // Mensagem acolhedora se o tempo do Chefão acabou sem capturar (Frente 1)
+    const bossMsg = $('#res-boss-msg');
+    if (!stats.bossDefeated) {
+      bossMsg.textContent = 'O Chefão escapou por pouco! Seus pontos contam no ranking.';
+      bossMsg.style.display = 'block';
+    } else {
+      bossMsg.style.display = 'none';
+    }
+
     $('#res-score').textContent = stats.score;
     $('#res-items').textContent = stats.itemsCollected;
     $('#res-quiz').textContent = `${stats.quizCorrect}/${stats.quizTotal}`;
 
-    // Meta diária de 800 pts (Item 9)
     const goalEl = $('#res-daily-goal');
     if (stats.score >= DAILY_GOAL) {
       goalEl.className = 'daily-goal-banner achieved';
@@ -433,10 +507,10 @@
     if (myPosIdx > 0) {
       const above = data.generalAll[myPosIdx - 1];
       const diff = Math.max(1, above.score - myBestScore + 1);
-      nudge.textContent = `Você está em ${myRank}º no geral (melhor: ${myBestScore} pts) — faltam ${diff} pts para passar ${above.player_name} (${myRank - 1}º)!`;
+      nudge.textContent = `Você está em #${myRank} no geral (melhor: ${myBestScore} pts) — faltam ${diff} pts para passar ${above.player_name} (#${myRank - 1})!`;
       nudge.style.display = 'block';
     } else if (myRank === 1) {
-      nudge.textContent = `🏆 Você está em 1º lugar no ranking geral com ${myBestScore} pts!`;
+      nudge.textContent = `🏆 Você está em #1 no ranking geral com ${myBestScore} pts!`;
       nudge.style.display = 'block';
     } else {
       nudge.style.display = 'none';
@@ -450,18 +524,41 @@
       const leader = sameArea[0];
       const leaderKey = leader.player_key || window.GameBackend.makePlayerKey(leader.player_name, leader.area);
       if (leaderKey === myKey) {
-        areaNudge.textContent = `👑 Você é o 1º lugar da área ${currentPlayer.area}!`;
+        areaNudge.textContent = `👑 Você é o #1 da área ${currentPlayer.area}!`;
       } else {
         const diffArea = Math.max(1, leader.score - myBestScore + 1);
-        areaNudge.textContent = `🔥 Faltam ${diffArea} pts para alcançar o 1º lugar da área ${currentPlayer.area} (${leader.player_name})!`;
+        areaNudge.textContent = `🔥 Faltam ${diffArea} pts para alcançar o #1 da área ${currentPlayer.area} (${leader.player_name})!`;
       }
       areaNudge.style.display = 'block';
     } else {
       areaNudge.style.display = 'none';
     }
 
+    // Gerar o Card Story 1080x1920 para compartilhamento (Frente 5)
+    lastShareCard = null;
+    $('#share-card-box').style.display = 'none';
     showScreen('screen-result');
     lockResultButtonsBriefly();
+
+    try {
+      lastShareCard = await window.ShareCard.generate({
+        playerName: currentPlayer.name,
+        area: currentPlayer.area,
+        score: stats.score,
+        rank: myRank,
+        stars: stats.stars || 0,
+        items: stats.itemsCollected,
+        bossDefeated: stats.bossDefeated,
+        photoUrl: currentPlayer.photoUrl || '',
+        avatarUrl: window.Sprites.getHeroAvatar(heroId),
+      });
+      if (lastShareCard && lastShareCard.dataUrl) {
+        $('#share-card-preview-img').src = lastShareCard.dataUrl;
+        $('#share-card-box').style.display = 'block';
+      }
+    } catch (err) {
+      console.warn('Erro ao gerar card de compartilhamento:', err);
+    }
   }
 
   async function renderRankings(tab = 'general') {
@@ -483,6 +580,14 @@
       return parts.join(' · ');
     };
 
+    const renderAvatarImg = (p) => {
+      const photo = p.photo_url || (myKey && (p.player_key || window.GameBackend.makePlayerKey(p.player_name, p.area)) === myKey && currentPlayer?.photoUrl);
+      if (photo) {
+        return `<img class="rank-avatar" src="${photo}" alt="${escapeHtml(p.player_name)}" style="object-fit:cover;" />`;
+      }
+      return `<img class="rank-avatar" src="${window.Sprites.getHeroAvatar(p.hero)}" alt="${escapeHtml(p.player_name)}" style="object-fit:contain;background:#FFF;" />`;
+    };
+
     if (tab === 'general') {
       ruleNote.style.display = 'block';
       ruleNote.textContent =
@@ -501,7 +606,7 @@
           return `
             <div class="rank-row ${idx === 0 ? 'top-1' : ''} ${isMe ? 'is-me' : ''}">
               <div class="rank-pos">${medal}</div>
-              <img class="rank-avatar" src="${window.Sprites.getHeroAvatar(p.hero)}" alt="${p.hero}" style="object-fit:contain;background:#FFF;" />
+              ${renderAvatarImg(p)}
               <div class="rank-info">
                 <div class="rank-name">${escapeHtml(p.player_name)}${isMe ? '<span class="you-pill">VOCÊ</span>' : ''}</div>
                 <div class="rank-area">${formatMeta(p)}</div>
@@ -522,7 +627,7 @@
             <div style="font-size:0.74rem;font-weight:800;color:#1B198C;text-transform:uppercase;margin-bottom:4px;">Sua posição no ranking geral:</div>
             <div class="rank-row is-me">
               <div class="rank-pos">${myIdx + 1}º</div>
-              <img class="rank-avatar" src="${window.Sprites.getHeroAvatar(me.hero)}" alt="${me.hero}" style="object-fit:contain;background:#FFF;" />
+              ${renderAvatarImg(me)}
               <div class="rank-info">
                 <div class="rank-name">${escapeHtml(me.player_name)}<span class="you-pill">VOCÊ</span></div>
                 <div class="rank-area">${formatMeta(me)}</div>
@@ -533,7 +638,6 @@
         }
       }
     } else {
-      // Item 15: Placar por área com regra escrita, campeão destacado e barra visual comparativa!
       ruleNote.style.display = 'block';
       ruleNote.textContent =
         'Regra: disputa entre setores ordenada pela média das melhores pontuações de cada participante (desempate pelo maior recorde individual).';
@@ -645,6 +749,29 @@
     $('#btn-copy-link-result').addEventListener('click', (e) => copyGameLink(e.currentTarget));
     $('#btn-copy-link-final').addEventListener('click', (e) => copyGameLink(e.currentTarget));
 
+    // Upload de foto opcional (Frente 4)
+    $('#btn-pick-photo').addEventListener('click', () => {
+      window.SoundFX.click();
+      $('#input-photo').click();
+    });
+
+    $('#input-photo').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await processPhotoFile(file);
+        syncPhotoPreviewUI(dataUrl);
+      } catch (err) {
+        alert('Não foi possível carregar essa imagem. Você pode tentar outra ou jogar sem foto.');
+      }
+      e.target.value = '';
+    });
+
+    $('#btn-remove-photo').addEventListener('click', () => {
+      window.SoundFX.click();
+      syncPhotoPreviewUI('');
+    });
+
     $('#form-register').addEventListener('submit', (e) => {
       e.preventDefault();
       window.SoundFX.click();
@@ -656,11 +783,13 @@
         name,
         area,
         hero: currentPlayer ? currentPlayer.hero : selectedHeroId,
+        photoUrl: draftPhotoUrl || '',
       };
       selectedHeroId = getActiveHeroId();
       syncHeroCardSelection();
       window.GameBackend.savePlayer(currentPlayer);
       updatePlayerChips();
+      $('#hero-screen-title').textContent = `${name.toUpperCase()}, ESCOLHA SEU AVATAR`;
       showScreen('screen-hero');
     });
 
@@ -710,7 +839,7 @@
 
     $('#btn-confirm-exit').addEventListener('click', () => {
       window.SoundFX.click();
-      clearBossQuizTimer();
+      clearQuizTimer();
       window.GameEngine.stop();
       $('#overlay-confirm-exit').classList.remove('active');
       $('#overlay-pause').classList.remove('active');
@@ -743,7 +872,7 @@
       if (pendingPhaseClearIndex !== null) {
         const idx = pendingPhaseClearIndex;
         pendingPhaseClearIndex = null;
-        openQuizModal({ isBoss: false, phaseIndex: idx });
+        openQuizModal({ phaseIndex: idx });
       }
     });
 
@@ -754,11 +883,41 @@
       startNewRun();
     });
 
-    $('#btn-share-whatsapp').addEventListener('click', () => {
+    // Frente 5: Compartilhar Card PNG via Web Share API (com fallback limpo para WhatsApp)
+    $('#btn-share-result').addEventListener('click', async () => {
       window.SoundFX.click();
-      const heroName = window.GAME_CONFIG.heroes[getActiveHeroId()]?.name || 'Zé Coleta';
-      const msg = `♻️ Fiz ${lastSessionScore} pontos no jogo *Missão Recicla: Localiza Urbanismo* jogando com ${heroName}! Tente bater meu recorde: ${PUBLIC_URL}`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      const text = buildShareText(currentPlayer.name, lastSessionSummary.score, lastSessionSummary.rank);
+      if (lastShareCard && lastShareCard.blob && navigator.share) {
+        try {
+          const slug = currentPlayer.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'resultado';
+          const file = new File([lastShareCard.blob], `missao-recicla-${slug}.png`, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'Missão Recicla: Localiza Urbanismo',
+              text,
+              files: [file],
+            });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      // Fallback WhatsApp com texto limpo (nome + posição + pontuação + link, sem emoji quebrado)
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    });
+
+    // Baixar imagem PNG do Card (Frente 5)
+    $('#btn-download-card').addEventListener('click', () => {
+      window.SoundFX.click();
+      if (!lastShareCard || !lastShareCard.dataUrl) return;
+      const slug = currentPlayer.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'resultado';
+      const a = document.createElement('a');
+      a.href = lastShareCard.dataUrl;
+      a.download = `missao-recicla-${slug}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
     });
 
     $('#btn-see-ranking').addEventListener('click', () => {
@@ -816,15 +975,17 @@
       const data = await window.GameBackend.getRankings();
       window.GameBackend.downloadCSV(
         'missao-recicla-ranking-geral.csv',
-        ['Posição', 'Nome', 'Área', 'Personagem', 'Melhor Pontuação', 'Itens Coletados', 'Chefão Vencido', 'Data'],
+        ['Posição', 'Nome', 'Área', 'Avatar', 'Melhor Pontuação', 'Estrelas', 'Itens Coletados', 'Chefão Capturado', 'Tempo (s)', 'Data'],
         data.generalAll.map((p, i) => [
           i + 1,
           p.player_name,
           p.area,
-          window.GAME_CONFIG.heroes[p.hero]?.name || p.hero,
+          window.GAME_CONFIG.heroes[p.hero]?.role || p.hero,
           p.score,
+          p.stars || 0,
           p.items_collected,
           p.boss_defeated ? 'Sim' : 'Não',
+          p.total_time_sec || '',
           p.created_at,
         ])
       );
@@ -834,16 +995,18 @@
       const data = await window.GameBackend.getRankings();
       window.GameBackend.downloadCSV(
         'missao-recicla-participantes-partidas.csv',
-        ['Nome', 'Área', 'Personagem', 'Pontuação', 'Itens', 'Quiz Acertos', 'Quiz Total', 'Chefão Vencido', 'Data'],
+        ['Nome', 'Área', 'Avatar', 'Pontuação', 'Estrelas', 'Itens', 'Quiz Acertos', 'Quiz Total', 'Chefão Capturado', 'Tempo (s)', 'Data'],
         data.sessions.map((s) => [
           s.player_name,
           s.area,
-          window.GAME_CONFIG.heroes[s.hero]?.name || s.hero,
+          window.GAME_CONFIG.heroes[s.hero]?.role || s.hero,
           s.score,
+          s.stars || 0,
           s.items_collected,
           s.quiz_correct,
           s.quiz_total,
           s.boss_defeated ? 'Sim' : 'Não',
+          s.total_time_sec || '',
           s.created_at,
         ])
       );
@@ -899,25 +1062,24 @@
 
         $('#btn-skip-tut').style.display = hud.mode === 'tutorial' ? 'inline-block' : 'none';
 
-        // Botão grande LANÇAR LIXEIRA visível no Chefão com carga em tempo real!
+        // Controles: nas fases = ABAIXAR + PULAR; no Chefão = APENAS LANÇAR + PULAR (2 botões!)
+        const isBoss = hud.mode === 'boss' || hud.mode === 'boss_capture';
+        $('#btn-touch-duck').style.display = isBoss ? 'none' : 'flex';
         const btnThrow = $('#btn-throw-bin');
-        if (hud.mode === 'boss') {
+        if (isBoss) {
           btnThrow.style.display = 'flex';
-          const ready = hud.bossCharge >= 34;
+          const ready = Boolean(hud.bossHeldItem);
           btnThrow.classList.toggle('ready', ready);
-          $('#throw-charge-txt').textContent =
-            hud.bossCharge >= 100
-              ? 'CARGA 100% — PRONTO!'
-              : ready
-              ? `CARGA ${hud.bossCharge}% — TOQUE PARA LANÇAR!`
-              : `CARGA ${hud.bossCharge}% (COLETE RECICLÁVEIS)`;
+          $('#throw-charge-txt').textContent = ready
+            ? 'PRONTO! JOGUE DE VOLTA!'
+            : 'CAPTURE UM RECICLÁVEL';
         } else {
           btnThrow.style.display = 'none';
           btnThrow.classList.remove('ready');
         }
 
         $('#hud-phase').textContent =
-          hud.mode === 'boss' || hud.mode === 'boss_capture'
+          isBoss
             ? `CHEFÃO HP ${hud.bossHp}% · ${hud.timeLeft}s`
             : `${hud.label} · ${hud.timeLeft}s`;
         $('#hud-bar-fill').style.width = `${Math.round(hud.progress * 100)}%`;

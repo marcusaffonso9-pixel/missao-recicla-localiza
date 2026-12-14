@@ -166,7 +166,7 @@ window.GameEngine = (() => {
   }
 
   function triggerDuckStart() {
-    if (!state || state.paused || state.mode === 'celebrate' || state.mode === 'boss_capture') return;
+    if (!state || state.paused || state.mode === 'celebrate' || state.mode === 'boss' || state.mode === 'boss_capture') return;
     state.idleTime = 0;
     state.activeActionTimer = 1.9;
     duckHeld = true;
@@ -188,34 +188,34 @@ window.GameEngine = (() => {
     duckHeld = false;
   }
 
-  // Frente 2: Lançar a lixeira em arco na pilha de resíduos do Chefão!
+  // Rodada 4 Frente 1: Lançar de volta o resíduo capturado na pilha do Super Chefão!
   function triggerThrowBin() {
     if (!state || state.paused || state.mode !== 'boss') return false;
-    if (state.boss.charge < 34) {
-      addPopup(state.hero.x + 40, state.hero.y - 16, 'COLETE RECICLÁVEIS!', '#FFFDE8', '#FA551D');
+    if (!state.boss.heldItem) {
+      addPopup(state.hero.x + 44, state.hero.y - 16, 'CAPTURE UM RECICLÁVEL!', '#FFFDE8', '#FA551D');
       return false;
     }
     if (state.thrownBins.length >= 2) return false;
 
-    const power = state.boss.charge;
-    state.boss.charge = 0;
+    const itemType = state.boss.heldItem;
+    state.boss.heldItem = null;
     state.idleTime = 0;
     state.activeActionTimer = 2.0;
 
-    const startX = state.hero.x + HERO_W * 0.7;
+    const startX = state.hero.x + HERO_W * 0.72;
     const startY = state.hero.y + HERO_H * 0.35;
     const targetX = state.boss.x + state.boss.w * 0.45;
     const targetY = state.boss.y + state.boss.h * 0.45;
 
     state.thrownBins.push({
       t: 0,
-      duration: 0.62,
+      duration: 0.56,
       startX,
       startY,
       targetX,
       targetY,
       arcH: isPortraitMode ? 175 : 155,
-      power,
+      itemType,
       angle: 0,
     });
 
@@ -421,23 +421,25 @@ window.GameEngine = (() => {
     state.activeActionTimer = 0;
     state.magnetTimer = 0;
     state.dizzyTimer = 0;
+    duckHeld = false;
     state.hero.x = HERO_X;
     state.hero.y = GROUND_Y - HERO_H;
     state.hero.vy = 0;
     state.hero.duckTimer = 0;
     state.hero.invulnTimer = 0.6;
     state.boss.hp = 100;
-    state.boss.charge = 0;
+    state.boss.heldItem = null;
+    state.boss.telegraphTimer = 0;
+    state.boss.pendingThrow = null;
     state.boss.hitsLanded = 0;
     state.boss.hitFlash = 0;
     state.boss.stunned = 0;
-    state.boss.quizTriggered = false;
     state.boss.throwTimer = 0.9;
     state.captureTimer = 0;
     state.lidSlammed = false;
     state.bannerTitle = 'SUPER CHEFÃO DO DESPERDÍCIO!';
-    state.bannerSub = 'Colete recicláveis e clique em LANÇAR LIXEIRA!';
-    state.bannerTimer = 2.5;
+    state.bannerSub = 'Pule os rejeitos, capture recicláveis e LANCE de volta!';
+    state.bannerTimer = 2.6;
     state.paused = false;
     notifyHud();
   }
@@ -468,19 +470,9 @@ window.GameEngine = (() => {
     state.quizTotal += 1;
     if (isCorrect) {
       state.quizCorrect += 1;
-      const base = isBossQuiz ? 100 : 50;
+      const base = 50;
       const bonus = base + Math.max(0, Math.round(speedBonus));
       state.score += bonus;
-      if (isBossQuiz) {
-        // Pergunta-relâmpago no Chefão: enche a lixeira 100% + atordoa o Chefão para o jogador lançar!
-        state.boss.charge = 100;
-        state.boss.stunned = 3.2;
-        state.boss.hitFlash = 0.5;
-        spawnBurst(state.hero.x + HERO_W / 2, state.hero.y + 10, '#C8CE4A', 20);
-        addPopup(state.hero.x + 50, state.hero.y - 16, 'LIXEIRA 100%! LANCE!', '#C8CE4A', '#273E24');
-        window.SoundFX.specialAttack();
-        vibrate([30, 20, 50]);
-      }
     }
     notifyHud();
   }
@@ -537,7 +529,8 @@ window.GameEngine = (() => {
       mode: state.mode,
       timeLeft: Math.max(0, Math.ceil(state.duration - state.elapsed)),
       bossHp: Math.round(state.boss.hp),
-      bossCharge: Math.round(state.boss.charge),
+      bossHeldItem: state.boss.heldItem,
+      bossHits: state.boss.hitsLanded,
       comboMult: getComboMultiplier(state.streak),
       magnetSec: Math.ceil(state.magnetTimer),
       shield: state.shieldActive,
@@ -682,41 +675,52 @@ window.GameEngine = (() => {
     });
   }
 
-  function spawnBossProjectile() {
-    // No Chefão: alterna recicláveis (carregam a lixeira!) e rejeitos baixos/altos (desviar!)
-    const playerIdle = state.idleTime > 2.6;
-    const needCharge = state.boss.charge < 100;
-    const isCollectible = playerIdle ? false : (needCharge ? Math.random() < 0.64 : Math.random() < 0.42);
+  // Rodada 4 Frente 1: Telegrafia antes de cada arremesso do Chefão!
+  // Rejeitos vêm sempre no chão (pulo resolve tudo); capturáveis vêm em pé OU no alto (pular)!
+  function queueBossTelegraph() {
+    const needItem = !state.boss.heldItem;
+    const isCollectible = needItem ? Math.random() < 0.56 : Math.random() < 0.34;
     const type = isCollectible
       ? COLLECTIBLE_TYPES[Math.floor(Math.random() * COLLECTIBLE_TYPES.length)]
       : OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
 
     const obsSize = ITEM_SIZE - 4;
     let targetY = GROUND_Y - obsSize + 2;
-    let aerial = false;
+    let high = false;
     if (isCollectible) {
-      targetY = GROUND_Y - HERO_H - 58;
-    } else {
-      const high = !playerIdle && Math.random() < 0.46;
-      if (high) {
-        aerial = true;
-        targetY = getAerialObstacleY(obsSize);
-        state.aerialWarnings.push({ y: targetY + obsSize / 2, life: 0.6, maxLife: 0.6 });
-      }
+      high = Math.random() < 0.52;
+      targetY = high
+        ? GROUND_Y - HERO_H - 92 // altura ideal no ápice do pulo
+        : GROUND_Y - Math.round(HERO_H * 0.56); // altura em pé!
     }
 
-    const baseVx = isPortraitMode ? 215 : 260;
+    state.boss.pendingThrow = { isCollectible, type, targetY, high };
+    state.boss.telegraphTimer = 0.52;
+  }
+
+  function releaseBossThrow() {
+    const p = state.boss.pendingThrow;
+    if (!p) return;
+    state.boss.pendingThrow = null;
+
+    // Ritmo crescente conforme o HP do Chefão cai (+30% velocidade)
+    const pace = 1 + ((100 - state.boss.hp) / 100) * 0.32;
+    const baseVx = (isPortraitMode ? 205 : 255) * pace;
+    const obsSize = ITEM_SIZE - 4;
+
     state.entities.push({
-      kind: isCollectible ? 'collectible' : 'obstacle',
-      type,
+      kind: p.isCollectible ? 'collectible' : 'obstacle',
+      type: p.type,
       x: state.boss.x - 10,
-      y: targetY,
-      size: isCollectible ? ITEM_SIZE : obsSize,
-      vx: -(baseVx + Math.random() * 45),
+      y: p.targetY,
+      size: p.isCollectible ? ITEM_SIZE : obsSize,
+      vx: -(baseVx + Math.random() * 35),
       vy: 0,
-      aerial,
+      aerial: false, // no Chefão nunca exige agachar — pulo resolve tudo!
     });
-    state.boss.throwTimer = state.boss.stunned > 0 ? 1.45 : 1.05;
+
+    const baseInterval = Math.max(0.88, 1.38 - ((100 - state.boss.hp) / 100) * 0.42);
+    state.boss.throwTimer = state.boss.stunned > 0 ? baseInterval * 1.3 : baseInterval;
   }
 
   function update(dt) {
@@ -985,47 +989,48 @@ window.GameEngine = (() => {
     } else if (state.mode === 'boss') {
       if (state.boss.hitFlash > 0) state.boss.hitFlash -= dt;
       if (state.boss.stunned > 0) state.boss.stunned -= dt;
-      state.boss.throwTimer -= dt;
-      if (state.boss.throwTimer <= 0) {
-        spawnBossProjectile();
-      }
-      // Pergunta-relâmpago no meio da luta como respiro!
-      if (!state.boss.quizTriggered && (state.boss.hitsLanded >= 1 || state.elapsed >= 18)) {
-        state.boss.quizTriggered = true;
-        state.paused = true;
-        if (callbacks.onTriggerQuiz) {
-          callbacks.onTriggerQuiz({ isBoss: true, phaseIndex: 3 });
+
+      if (state.boss.telegraphTimer > 0) {
+        state.boss.telegraphTimer -= dt;
+        if (state.boss.telegraphTimer <= 0) {
+          releaseBossThrow();
         }
-        return;
+      } else {
+        state.boss.throwTimer -= dt;
+        if (state.boss.throwTimer <= 0) {
+          queueBossTelegraph();
+        }
       }
 
-      // Atualizar lixeiras lançadas em arco contra o Chefão (Frente 2)
+      // Atualizar resíduos devolvidos em arco contra o Chefão (7 acertos vencem!)
+      const hitsToWin = window.GAME_CONFIG.boss.hitsToWin || 7;
+      const dmgPerHit = Math.ceil(100 / hitsToWin); // 15% por golpe -> 7 acertos = 100%
+
       for (let i = state.thrownBins.length - 1; i >= 0; i--) {
         const b = state.thrownBins[i];
         b.t += dt / b.duration;
-        b.angle += dt * 11;
+        b.angle += dt * 13;
         if (b.t >= 1) {
-          // Acertou a pilha de resíduos!
-          const dmg = Math.max(14, Math.round((b.power / 100) * 35));
-          state.boss.hp = Math.max(0, state.boss.hp - dmg);
+          state.boss.hp = Math.max(0, state.boss.hp - dmgPerHit);
           state.boss.hitsLanded += 1;
           state.boss.hitFlash = 0.45;
           state.shakeTimer = 0.22;
-          state.score += 60;
-          spawnBurst(b.targetX, b.targetY, '#FA551D', 22);
+          state.score += 50;
+          spawnBurst(b.targetX, b.targetY, '#FA551D', 20);
           spawnBurst(b.targetX, b.targetY, '#C8CE4A', 14);
-          addPopup(b.targetX - 10, b.targetY - 24, `-${dmg}% HP! 💥`, '#FFFDE8', '#FA551D');
+          addPopup(b.targetX - 10, b.targetY - 24, `-${dmgPerHit}% HP! 💥`, '#FFFDE8', '#FA551D');
           window.SoundFX.bossHit();
           vibrate(35);
           state.thrownBins.splice(i, 1);
 
           if (state.boss.hp <= 0) {
-            // Vitória em ~3 acertos: captura a pilha no contêiner!
             state.mode = 'boss_capture';
             state.captureTimer = 0;
             state.lidSlammed = false;
             state.entities = [];
             state.aerialWarnings = [];
+            state.boss.pendingThrow = null;
+            state.boss.telegraphTimer = 0;
             state.bannerTitle = '🎉 PILHA CAPTURADA!';
             state.bannerSub = 'Super Chefão vencido e tampado no contêiner!';
             state.bannerTimer = 2.2;
@@ -1037,12 +1042,12 @@ window.GameEngine = (() => {
       }
     }
 
-    // Hitbox com folga generosa (Frente 1: agachado = 40% da altura de pé, 38% abaixo da base do rejeito aéreo!)
-    const isDucking = (duckHeld || hero.duckTimer > 0) && hero.y >= GROUND_Y - HERO_H - 12;
+    // Hitbox com folga generosa (agachamento só nas fases/tutorial; no Chefão só pula e lança)
+    const isDucking = state.mode !== 'boss' && (duckHeld || hero.duckTimer > 0) && hero.y >= GROUND_Y - HERO_H - 12;
     const hbW = Math.round(HERO_W * 0.54);
     const hbX = hero.x + Math.round((HERO_W - hbW) / 2);
-    const hbH = isDucking ? Math.round(HERO_H * 0.40) : Math.round(HERO_H * 0.80);
-    const hbY = isDucking ? GROUND_Y - hbH - 2 : hero.y + Math.round(HERO_H * 0.14);
+    const hbH = isDucking ? Math.round(HERO_H * 0.40) : Math.round(HERO_H * 0.86);
+    const hbY = isDucking ? GROUND_Y - hbH - 2 : hero.y + Math.round(HERO_H * 0.08);
 
     const maxPhaseScore = window.GAME_CONFIG.maxPhaseScore || 650;
 
@@ -1119,23 +1124,18 @@ window.GameEngine = (() => {
           }
 
           if (state.mode === 'boss') {
-            // No Chefão: coletar reciclável enche a lixeira (só com ação ativa!) — não tira HP direto!
-            if (state.activeActionTimer <= 0) {
-              state.entities.splice(i, 1);
-              continue;
-            }
+            // Captura automática em pé ou no pulo (1 resíduo por vez na mão)
             state.score += 10;
             state.itemsCollected += 1;
-            state.boss.charge = Math.min(100, state.boss.charge + 34);
+            if (!state.boss.heldItem) {
+              state.boss.heldItem = ent.type;
+              addPopup(ent.x + 16, ent.y, '♻️ CAPTUROU! LANCE!', '#C8CE4A', '#273E24');
+              window.SoundFX.collect(5);
+            } else {
+              addPopup(ent.x + 16, ent.y, '+10 (LANCE A MÃO!)', '#C8CE4A', '#273E24');
+              window.SoundFX.collect(2);
+            }
             spawnBurst(ent.x + ent.size / 2, ent.y + ent.size / 2, '#C8CE4A', 12);
-            addPopup(
-              ent.x + 16,
-              ent.y,
-              state.boss.charge >= 100 ? 'LIXEIRA CHEIA! 🗑️' : `+10 (CARGA ${state.boss.charge}%)`,
-              '#C8CE4A',
-              '#273E24'
-            );
-            window.SoundFX.collect(state.boss.charge >= 100 ? 6 : 2);
             vibrate(14);
             state.entities.splice(i, 1);
             continue;
@@ -1188,39 +1188,35 @@ window.GameEngine = (() => {
             continue;
           }
 
-          state.lives -= 1;
+          state.lives = Math.max(0, state.lives - 1);
           state.streak = 0;
           state.shakeTimer = 0.24;
           state.dizzyTimer = 1.1;
-          hero.invulnTimer = 1.6;
+          hero.invulnTimer = 1.5;
           spawnBurst(hero.x + HERO_W / 2, hero.y + HERO_H / 2, '#FA551D', 14);
           addPopup(hero.x + 28, hero.y - 12, 'OPA! REJEITO!', '#FFFDE8', '#B91C1C');
           window.SoundFX.hurt();
           vibrate(45);
           state.entities.splice(i, 1);
 
-          if (state.lives <= 0) {
-            if (state.mode === 'phase') {
-              state.score = state.scoreAtPhaseStart;
-              state.itemsCollected = state.itemsAtPhaseStart;
-              state.phaseScore = 0;
-              state.phaseItems = emptyPhaseItems();
-              state.streak = 0;
-              state.magnetTimer = 0;
-              state.shieldActive = false;
-              state.bannerTitle = 'TENTANDO DE NOVO!';
-              state.bannerSub = 'Os pontos desta fase recomeçam do zero.';
-              state.bannerTimer = 2.2;
-              state.lives = 3;
-              state.elapsed = 0;
-              state.entities = [];
-              state.popups = [];
-              hero.invulnTimer = 1.5;
-            } else {
-              finishBoss(false);
-              return;
-            }
+          if (state.lives <= 0 && state.mode === 'phase') {
+            state.score = state.scoreAtPhaseStart;
+            state.itemsCollected = state.itemsAtPhaseStart;
+            state.phaseScore = 0;
+            state.phaseItems = emptyPhaseItems();
+            state.streak = 0;
+            state.magnetTimer = 0;
+            state.shieldActive = false;
+            state.bannerTitle = 'TENTANDO DE NOVO!';
+            state.bannerSub = 'Os pontos desta fase recomeçam do zero.';
+            state.bannerTimer = 2.2;
+            state.lives = 3;
+            state.elapsed = 0;
+            state.entities = [];
+            state.popups = [];
+            hero.invulnTimer = 1.5;
           }
+          // No Chefão: errar perde coração, mas NÃO zera a luta nem os pontos!
         }
       }
     }
@@ -1351,15 +1347,41 @@ window.GameEngine = (() => {
       }
     }
 
-    // Lixeiras arremessadas em arco (Frente 2)
+    // Telegrafia visual do próximo arremesso do Chefão (Frente 1)
+    if (state.mode === 'boss' && state.boss.telegraphTimer > 0 && state.boss.pendingThrow) {
+      const pt = state.boss.pendingThrow;
+      const blink = Math.floor(state.animTime * 16) % 2 === 0;
+      const tx = state.boss.x - 16;
+      const ty = pt.targetY + ITEM_SIZE / 2;
+      ctx.save();
+      ctx.fillStyle = pt.isCollectible ? (blink ? '#16A34A' : '#273E24') : (blink ? '#DC2626' : '#FA551D');
+      ctx.strokeStyle = pt.isCollectible ? '#C8CE4A' : '#FFFDE8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(tx - 64, ty - 18, 128, 36, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDE8';
+      ctx.font = '800 13px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pt.isCollectible ? (pt.high ? '♻️ PULE E PEGUE!' : '♻️ CAPTURAR!') : '⚠️ PULE!', tx, ty);
+      ctx.restore();
+    }
+
+    // Resíduos capturados devolvidos em arco contra o Chefão (Frente 1)
     for (const b of state.thrownBins) {
       const x = b.startX + (b.targetX - b.startX) * b.t;
       const linearY = b.startY + (b.targetY - b.startY) * b.t;
       const y = linearY - Math.sin(b.t * Math.PI) * b.arcH;
-      window.Sprites.drawThrownBin(ctx, x, y, isPortraitMode ? 54 : 50, b.angle);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(b.angle);
+      window.Sprites.drawCollectible(ctx, b.itemType || 'latinha', -28, -28, 56, state.animTime);
+      ctx.restore();
     }
 
-    // Aviso antecipado de rejeito aéreo na borda direita
+    // Aviso antecipado de rejeito aéreo na borda direita (fases 1-3)
     for (const w of state.aerialWarnings) {
       const blink = Math.floor(state.animTime * 16) % 2 === 0;
       ctx.save();
@@ -1380,7 +1402,7 @@ window.GameEngine = (() => {
 
     const celebrating = state.mode === 'celebrate' || state.mode === 'boss_capture';
     const isJumping = !celebrating && state.hero.y < GROUND_Y - HERO_H - 2;
-    const isDucking = !celebrating && (duckHeld || state.hero.duckTimer > 0) && !isJumping;
+    const isDucking = !celebrating && state.mode !== 'boss' && (duckHeld || state.hero.duckTimer > 0) && !isJumping;
     window.Sprites.drawHero(ctx, state.heroId, state.hero.x, state.hero.y, HERO_W, HERO_H, GROUND_Y, {
       animTime: state.animTime,
       isJumping,
@@ -1391,22 +1413,26 @@ window.GameEngine = (() => {
       shieldActive: state.shieldActive,
       magnetActive: state.magnetTimer > 0,
       dizzyTimer: state.dizzyTimer,
+      heldItem: state.mode === 'boss' ? state.boss.heldItem : null,
     });
 
-    // Barra de carga da lixeira acima do herói durante o Chefão (Frente 2)
-    if (state.mode === 'boss') {
-      const bx = state.hero.x - 6;
-      const by = state.hero.y - 22;
-      const bw = HERO_W + 12;
+    // Indicador visual acima do herói no Chefão quando segura um resíduo pronto para lançar
+    if (state.mode === 'boss' && state.boss.heldItem) {
       ctx.save();
-      ctx.fillStyle = 'rgba(28, 38, 26, 0.85)';
+      const bx = state.hero.x + HERO_W / 2;
+      const by = state.hero.y - 18 + Math.sin(state.animTime * 10) * 3;
+      ctx.fillStyle = '#273E24';
+      ctx.strokeStyle = '#C8CE4A';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.roundRect(bx, by, bw, 11, 6);
+      ctx.roundRect(bx - 52, by - 14, 104, 26, 999);
       ctx.fill();
-      ctx.fillStyle = state.boss.charge >= 100 ? '#C8CE4A' : '#FA551D';
-      ctx.beginPath();
-      ctx.roundRect(bx + 2, by + 2, Math.max(0, ((bw - 4) * state.boss.charge) / 100), 7, 4);
-      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#C8CE4A';
+      ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🎯 LANCE!', bx, by - 1);
       ctx.restore();
     }
 

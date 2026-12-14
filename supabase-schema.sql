@@ -18,12 +18,14 @@ create table if not exists public.game_sessions (
   stars integer not null default 0,
   hearts_remaining integer not null default 0,
   total_time_sec integer not null default 0,
+  photo_url text,
   created_at timestamptz not null default now()
 );
 
 alter table public.game_sessions add column if not exists stars integer not null default 0;
 alter table public.game_sessions add column if not exists hearts_remaining integer not null default 0;
 alter table public.game_sessions add column if not exists total_time_sec integer not null default 0;
+alter table public.game_sessions add column if not exists photo_url text;
 
 create index if not exists idx_game_sessions_score on public.game_sessions (score desc);
 create index if not exists idx_game_sessions_player_key on public.game_sessions (player_key);

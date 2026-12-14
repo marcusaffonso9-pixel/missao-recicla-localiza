@@ -86,7 +86,7 @@ window.GameBackend = (() => {
     localStorage.setItem(LS_QUIZ, JSON.stringify(list));
   }
 
-  // Salvar sessão completa (com campos de desempate: estrelas, corações restantes e tempo total)
+  // Salvar sessão completa (com campos de desempate e foto opcional leve)
   async function recordSession({
     playerName,
     area,
@@ -99,6 +99,7 @@ window.GameBackend = (() => {
     stars = 0,
     heartsRemaining = 0,
     totalTimeSec = 0,
+    photoUrl = '',
   }) {
     const baseRow = {
       player_name: playerName.trim(),
@@ -118,6 +119,7 @@ window.GameBackend = (() => {
       stars: Math.round(stars || 0),
       hearts_remaining: Math.round(heartsRemaining || 0),
       total_time_sec: Math.round(totalTimeSec || 0),
+      photo_url: photoUrl || null,
     };
 
     if (isOnline()) {
@@ -129,7 +131,6 @@ window.GameBackend = (() => {
         });
         return fullRow;
       } catch (err) {
-        // Fallback gracioso caso o banco Supabase ainda não tenha as 3 colunas extras
         try {
           await sbFetch('game_sessions', {
             method: 'POST',

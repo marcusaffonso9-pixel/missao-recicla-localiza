@@ -25,18 +25,18 @@ window.GAME_CONFIG = {
   ],
 
   // =========================================================================
-  // PERSONAGENS ESCOLHÍVEIS (arte própria desenhada em sprites.js)
+  // AVATARES ESCOLHÍVEIS (o nome exibido no jogo é sempre o nome do colaborador!)
   // =========================================================================
   heroes: {
     ze_coleta: {
       id: 'ze_coleta',
-      name: 'Zé Coleta',
+      name: 'Avatar Coletor',
       role: 'Coletor',
-      tagline: 'Rápido na coleta e craque na separação!',
+      tagline: 'Ágil na coleta e craque na separação!',
     },
     maria_latinha: {
       id: 'maria_latinha',
-      name: 'Maria Latinha',
+      name: 'Avatar Coletora',
       role: 'Coletora',
       tagline: 'Olho vivo para nenhum reciclável escapar!',
     },
@@ -115,9 +115,9 @@ window.GAME_CONFIG = {
 
   boss: {
     name: 'Super Chefão do Desperdício',
-    subtitle: 'Colete recicláveis e lance a lixeira!',
-    durationSec: 42,
-    fixedQuestionId: 16,
+    subtitle: 'Capture o reciclável e lance de volta!',
+    durationSec: 54,
+    hitsToWin: 7,
   },
 
   // =========================================================================
