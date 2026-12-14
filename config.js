@@ -1,6 +1,7 @@
 /**
  * Configuração central — Missão Recicla: Localiza Urbanismo
- * Edite este arquivo para atualizar a lista de áreas, chaves do Supabase ou textos.
+ * Edite este arquivo para atualizar a lista de áreas ou as chaves públicas do Supabase.
+ * NUNCA coloque senhas administrativas neste arquivo público (a validação é 100% no servidor).
  */
 window.GAME_CONFIG = {
   title: 'Missão Recicla: Localiza Urbanismo',
@@ -30,52 +31,54 @@ window.GAME_CONFIG = {
   heroes: {
     ze_coleta: {
       id: 'ze_coleta',
-      name: 'Avatar Coletor',
+      name: 'Coletor',
       role: 'Coletor',
       tagline: 'Ágil na coleta e craque na separação!',
     },
     maria_latinha: {
       id: 'maria_latinha',
-      name: 'Avatar Coletora',
+      name: 'Coletora',
       role: 'Coletora',
       tagline: 'Olho vivo para nenhum reciclável escapar!',
     },
   },
 
   // =========================================================================
-  // DADOS REAIS DO PROGRAMA (Relatório Localiza Recicla — 30/10/2023 a 09/12/2026)
-  // NÃO ALTERAR OS NÚMEROS — espelham exatamente a planilha oficial.
-  // (Pneus não são citados no jogo — apenas no relatório/palestra.)
+  // DADOS REAIS DO PROGRAMA (Relatório Localiza Recicla — confirmação Beija-Flor 14/12/2026)
+  // NÃO ALTERAR OS NÚMEROS OFICIAIS:
+  // 68 coletas | 7.840,3 kg desviados | 6.770,3 kg recicláveis (+ 1.070 kg pneus)
+  // 12,93 t CO₂e | 41.021 kWh | R$ 1.354,06 | 19,3 árvores | ~273 residências
+  // (Nenhuma etapa ou item de pneu no jogo — pneus entram apenas no total desviado.)
   // =========================================================================
   impactFacts: [
     {
-      highlight: '65 COLETAS EM 3 ANOS',
-      text: 'Constância que transforma: foram 65 coletas registradas no Programa Localiza Recicla de out/2023 a dez/2026.',
+      highlight: '68 COLETAS EM 3 ANOS',
+      text: 'Constância que transforma: foram 68 coletas registradas no Programa Localiza Recicla em três anos de parceria.',
     },
     {
-      highlight: '6.513,3 KG DE RECICLÁVEIS',
-      text: 'Mais de 6,5 toneladas de recicláveis desviadas do aterro no fluxo quinzenal (7.583,3 kg desviados no total do programa).',
+      highlight: '7.840,3 KG DESVIADOS DO ATERRO',
+      text: 'Mais de 6,8 toneladas de recicláveis (6.770,3 kg) + 1.070 kg de pneus = 7.840,3 kg desviados do aterro!',
     },
     {
-      highlight: '12,44 t DE CO₂e EVITADAS',
-      text: 'Reciclar reduz emissões na origem: a equipe evitou 12,44 toneladas de CO₂ equivalente em três anos.',
+      highlight: '12,93 t DE CO₂e EVITADAS',
+      text: 'Reciclar reduz emissões na origem: a equipe evitou 12,93 toneladas de CO₂ equivalente (19,3 árvores equivalentes).',
     },
     {
-      highlight: '39.464 kWh ECONOMIZADOS',
-      text: 'Energia suficiente para abastecer cerca de 263 residências por um mês inteiro!',
+      highlight: '41.021 kWh ECONOMIZADOS',
+      text: 'Energia suficiente para abastecer cerca de 273 residências por um mês inteiro!',
     },
     {
-      highlight: 'R$ 1.302,66 À COOPERATIVA BEIJA-FLOR',
-      text: '100% dos recicláveis viram trabalho formalizado e renda estimada para os cooperados da Cooperativa Beija-Flor.',
+      highlight: 'R$ 1.354,06 À COOPERATIVA BEIJA-FLOR',
+      text: '100% dos recicláveis viram trabalho formalizado e renda estimada de R$ 1.354,06 para os cooperados da Cooperativa Beija-Flor.',
     },
     {
-      highlight: 'SELO DE SUSTENTABILIDADE AMMA',
-      text: 'O compromisso da equipe rendeu o Selo de Sustentabilidade da AMMA Goiânia, renovado e válido até 2029.',
+      highlight: '19,3 ÁRVORES E SELO AMMA',
+      text: 'Equivalente a 19,3 árvores preservadas e Selo de Sustentabilidade da AMMA Goiânia, renovado e válido até 2029.',
     },
   ],
 
   // =========================================================================
-  // FASES DO JOGO (3 fases de 42-50s com trechos temáticos + Super Chefão)
+  // FASES DO JOGO (3 fases de 42-50s com trechos temáticos + Super Chefão em 3 atos)
   // =========================================================================
   phases: [
     {
@@ -86,37 +89,37 @@ window.GAME_CONFIG = {
       durationSec: 42,
       speed: 235,
       bgType: 'sede',
-      subZones: ['Fachada da Sede', 'Calçada Permeável', 'Estação de Recicláveis'],
+      subZones: ['Fachada da Sede', 'Calçada da Sede', 'Estação de Recicláveis'],
       fixedQuestionId: 1,
     },
     {
       id: 2,
       name: 'Fase 2: O Caminho da Coleta',
       location: 'Trajeto quinzenal até o galpão',
-      theme: 'Logística quinzenal — 65 coletas em 3 anos',
+      theme: 'Logística quinzenal — 68 coletas em 3 anos',
       durationSec: 46,
       speed: 255,
       bgType: 'caminho',
-      subZones: ['Av. dos Alpes', 'Corredor de Ipês', 'Chegada à Cooperativa'],
+      subZones: ['Avenida ao Entardecer', 'Rota da Coleta', 'Chegada do Caminhão'],
       fixedQuestionId: 2,
     },
     {
       id: 3,
       name: 'Fase 3: O Galpão Beija-Flor',
       location: 'Cooperativa Beija-Flor',
-      theme: 'Triagem e geração de renda',
+      theme: 'Triagem, prensa e geração de renda',
       durationSec: 50,
       speed: 270,
       bgType: 'galpao',
-      subZones: ['Recepção & Pesagem', 'Mesa de Triagem', 'Fardos & Beija-Flor'],
+      subZones: ['Triagem & Esteira', 'Triagem de Fardos', 'Prensa & Expedição'],
       fixedQuestionId: 3,
     },
   ],
 
   boss: {
     name: 'Super Chefão do Desperdício',
-    subtitle: 'Capture o reciclável e lance de volta!',
-    durationSec: 54,
+    subtitle: 'Capture o reciclável e lance de volta em 3 atos!',
+    durationSec: 60,
     hitsToWin: 7,
   },
 
@@ -146,7 +149,7 @@ window.GAME_CONFIG = {
         'Uma vez por mês',
       ],
       correta: 1,
-      feedback: 'Quinzenal! Foram 65 coletas em três anos de programa.',
+      feedback: 'Quinzenal! Foram 68 coletas em três anos de programa.',
     },
     {
       id: 3,
@@ -306,31 +309,27 @@ window.GAME_CONFIG = {
     },
     {
       id: 16,
-      tema: 'Super Chefão (relâmpago)',
-      pergunta: 'Rápido! Qual destes NÃO é reciclável comum?',
+      tema: 'Descarte consciente',
+      pergunta: 'Qual destes NÃO é reciclável comum?',
       alternativas: [
         'Latinha de alumínio',
         'Guardanapo sujo',
         'Garrafa PET',
       ],
       correta: 1,
-      feedback: 'Guardanapo sujo é rejeito. Golpe especial no Chefão!',
+      feedback: 'Guardanapo sujo é rejeito e contamina o papel reciclável.',
     },
   ],
 
-  // Teto de pontos coletáveis por fase (anti-farm ajustado para fases de 42-50s com combo 2x-4x)
-  maxPhaseScore: 650,
+  // Teto de pontos coletáveis por fase (anti-farm)
+  maxPhaseScore: 700,
 
   // =========================================================================
-  // BACKEND SUPABASE (Ranking online compartilhado)
-  // Preencha url e anonKey quando criar o projeto gratuito no Supabase.
+  // BACKEND SUPABASE (Ranking online compartilhado + Admin protegido no servidor)
+  // Preencha url e anonKey do projeto Supabase (veja supabase-schema.sql).
   // =========================================================================
   supabase: {
     url: '',       // Ex: 'https://SEU-PROJETO.supabase.co'
     anonKey: '',   // Ex: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
   },
-
-  // Senha forte do Painel Admin (#admin ou 5 toques no selo da tela inicial).
-  // Deve ser idêntica à senha configurada na função SQL `reset_game_ranking`.
-  adminPasscode: 'CicloTrash#Localiza2026!',
 };

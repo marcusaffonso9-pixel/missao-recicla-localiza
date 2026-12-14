@@ -1,7 +1,11 @@
 -- ============================================================================
 -- Schema Supabase — Missão Recicla: Localiza Urbanismo (CicloTrash)
 -- Cole e execute no SQL Editor do seu projeto gratuito no Supabase.
+-- Segurança: a senha de admin fica APENAS em hash bcrypt no schema `private`
+-- (inacessível pela API pública); NUNCA existe no JavaScript do cliente.
 -- ============================================================================
+
+create extension if not exists pgcrypto;
 
 -- 1. Tabela de partidas / pontuações
 create table if not exists public.game_sessions (
@@ -12,6 +16,7 @@ create table if not exists public.game_sessions (
   hero text not null check (hero in ('ze_coleta', 'maria_latinha')),
   score integer not null default 0,
   items_collected integer not null default 0,
+  golden_cans integer not null default 0,
   boss_defeated boolean not null default false,
   quiz_correct integer not null default 0,
   quiz_total integer not null default 0,
@@ -22,6 +27,7 @@ create table if not exists public.game_sessions (
   created_at timestamptz not null default now()
 );
 
+alter table public.game_sessions add column if not exists golden_cans integer not null default 0;
 alter table public.game_sessions add column if not exists stars integer not null default 0;
 alter table public.game_sessions add column if not exists hearts_remaining integer not null default 0;
 alter table public.game_sessions add column if not exists total_time_sec integer not null default 0;
@@ -42,7 +48,7 @@ create table if not exists public.quiz_answers (
 
 create index if not exists idx_quiz_answers_question_id on public.quiz_answers (question_id);
 
--- 3. Row Level Security (leitura e inserção públicas pelo anon key; delete apenas via RPC com senha)
+-- 3. Row Level Security (leitura e inserção públicas pelo anon key; delete/reset apenas via RPC)
 alter table public.game_sessions enable row level security;
 alter table public.quiz_answers enable row level security;
 
@@ -66,15 +72,60 @@ drop policy if exists "public_insert_quiz" on public.quiz_answers;
 create policy "public_insert_quiz" on public.quiz_answers
   for insert with check (question_id between 1 and 50);
 
--- 4. Função segura para zerar o ranking antes da semana oficial (chamada pelo painel #admin)
--- Troque 'CicloTrash#Localiza2026!' se alterar adminPasscode em config.js.
+-- 4. Armazenamento seguro da senha administrativa (hash bcrypt no schema privado)
+-- IMPORTANTE: Troque 'DEFINA_SUA_SENHA_FORTE_AQUI' pela sua senha secreta ANTES de executar!
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists private.admin_secrets (
+  key text primary key,
+  pass_hash text not null,
+  updated_at timestamptz not null default now()
+);
+revoke all on table private.admin_secrets from public, anon, authenticated;
+
+insert into private.admin_secrets (key, pass_hash)
+values ('ranking_admin', crypt('DEFINA_SUA_SENHA_FORTE_AQUI', gen_salt('bf', 10)))
+on conflict (key) do update
+set pass_hash = excluded.pass_hash,
+    updated_at = now();
+
+-- 5. RPC server-side para validar acesso ao Painel Admin (sem senha no código público)
+create or replace function public.verify_admin_passcode(passcode text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, private, extensions
+as $$
+declare
+  stored_hash text;
+begin
+  select pass_hash into stored_hash
+  from private.admin_secrets
+  where key = 'ranking_admin';
+
+  if stored_hash is null or passcode is null or length(trim(passcode)) = 0 then
+    return false;
+  end if;
+
+  return crypt(passcode, stored_hash) = stored_hash;
+end;
+$$;
+
+grant execute on function public.verify_admin_passcode(text) to anon, authenticated;
+
+-- 6. RPC server-side protegida para zerar o ranking antes da semana oficial
 create or replace function public.reset_game_ranking(passcode text)
 returns jsonb
 language plpgsql
 security definer
+set search_path = public, private, extensions
 as $$
+declare
+  is_valid boolean;
 begin
-  if passcode <> 'CicloTrash#Localiza2026!' then
+  select public.verify_admin_passcode(passcode) into is_valid;
+  if not coalesce(is_valid, false) then
     raise exception 'Senha administrativa inválida';
   end if;
 

@@ -1,16 +1,45 @@
 /**
  * Backend de Ranking e Telemetria — Missão Recicla: Localiza Urbanismo
- * Suporta Supabase REST API (quando configurado em config.js) com fallback
- * automático em localStorage para testes internos imediatos.
+ * - Ranking compartilhado via Supabase REST API (quando configurado em config.js).
+ * - SEM fallback silencioso: quando o backend não está configurado ou falha na rede,
+ *   retorna status explícito ('unconfigured' | 'error') para exibir aviso claro na tela.
+ * - Segurança: ZERO senha administrativa no código do cliente; login e reset são validados
+ *   exclusivamente no servidor via RPC (`verify_admin_passcode` / `reset_game_ranking`).
  */
 window.GameBackend = (() => {
   const LS_PLAYER = 'mr_player_v1';
   const LS_SESSIONS = 'mr_sessions_v1';
   const LS_QUIZ = 'mr_quiz_v1';
 
-  function isOnline() {
+  let lastConnectionState = 'unconfigured'; // 'online' | 'unconfigured' | 'error'
+  let lastErrorMessage = '';
+
+  function isConfigured() {
     const sb = window.GAME_CONFIG.supabase;
-    return Boolean(sb && sb.url && sb.anonKey);
+    return Boolean(sb && sb.url && sb.url.trim() && sb.anonKey && sb.anonKey.trim());
+  }
+
+  function isOnline() {
+    return isConfigured() && lastConnectionState !== 'error';
+  }
+
+  function getStatus() {
+    if (!isConfigured()) {
+      return {
+        state: 'unconfigured',
+        message: 'Ranking online não conectado: configure o Supabase em config.js para compartilhar entre aparelhos.',
+      };
+    }
+    if (lastConnectionState === 'error') {
+      return {
+        state: 'error',
+        message: lastErrorMessage || 'Falha ao conectar ao servidor do ranking online. Verifique a internet e tente novamente.',
+      };
+    }
+    return {
+      state: 'online',
+      message: 'Conectado ao ranking online compartilhado (Supabase).',
+    };
   }
 
   function makePlayerKey(name, area) {
@@ -34,13 +63,13 @@ window.GameBackend = (() => {
     });
     if (!res.ok) {
       const txt = await res.text();
-      throw new Error(`Supabase error ${res.status}: ${txt}`);
+      throw new Error(`Supabase ${res.status}: ${txt}`);
     }
     const text = await res.text();
     return text ? JSON.parse(text) : null;
   }
 
-  // Perfil salvo no aparelho (nome + área + herói)
+  // Perfil salvo no aparelho (nome + área + avatar + foto opcional com consentimento)
   function getSavedPlayer() {
     try {
       const raw = localStorage.getItem(LS_PLAYER);
@@ -68,31 +97,39 @@ window.GameBackend = (() => {
       created_at: new Date().toISOString(),
     };
 
-    if (isOnline()) {
+    if (isConfigured()) {
       try {
         await sbFetch('quiz_answers', {
           method: 'POST',
           body: JSON.stringify(row),
           headers: { Prefer: 'return=minimal' },
         });
-        return;
+        lastConnectionState = 'online';
+        lastErrorMessage = '';
+        return { ok: true, mode: 'online' };
       } catch (err) {
-        console.warn('Falha ao enviar quiz ao Supabase, salvando local:', err);
+        lastConnectionState = 'error';
+        lastErrorMessage = 'Não foi possível enviar resposta do quiz ao servidor.';
+        console.warn('Erro ao enviar quiz ao Supabase:', err);
+        return { ok: false, mode: 'error', error: err.message };
       }
     }
 
+    lastConnectionState = 'unconfigured';
     const list = JSON.parse(localStorage.getItem(LS_QUIZ) || '[]');
     list.push(row);
     localStorage.setItem(LS_QUIZ, JSON.stringify(list));
+    return { ok: true, mode: 'unconfigured' };
   }
 
-  // Salvar sessão completa (com campos de desempate e foto opcional leve)
+  // Salvar sessão completa (com campos de desempate, latas douradas e foto consentida)
   async function recordSession({
     playerName,
     area,
     hero,
     score,
     itemsCollected,
+    goldenCans = 0,
     bossDefeated,
     quizCorrect,
     quizTotal,
@@ -116,64 +153,92 @@ window.GameBackend = (() => {
 
     const fullRow = {
       ...baseRow,
+      golden_cans: Math.round(goldenCans || 0),
       stars: Math.round(stars || 0),
       hearts_remaining: Math.round(heartsRemaining || 0),
       total_time_sec: Math.round(totalTimeSec || 0),
       photo_url: photoUrl || null,
     };
 
-    if (isOnline()) {
+    if (isConfigured()) {
       try {
         await sbFetch('game_sessions', {
           method: 'POST',
           body: JSON.stringify(fullRow),
           headers: { Prefer: 'return=minimal' },
         });
-        return fullRow;
+        lastConnectionState = 'online';
+        lastErrorMessage = '';
+        return { ok: true, mode: 'online', row: fullRow };
       } catch (err) {
+        // Fallback de compatibilidade de schema (se coluna golden_cans ainda não foi adicionada)
         try {
+          const compatRow = { ...fullRow };
+          delete compatRow.golden_cans;
           await sbFetch('game_sessions', {
             method: 'POST',
-            body: JSON.stringify(baseRow),
+            body: JSON.stringify(compatRow),
             headers: { Prefer: 'return=minimal' },
           });
-          return fullRow;
+          lastConnectionState = 'online';
+          lastErrorMessage = '';
+          return { ok: true, mode: 'online', row: fullRow };
         } catch (err2) {
-          console.warn('Falha ao enviar sessão ao Supabase, salvando local:', err2);
+          lastConnectionState = 'error';
+          lastErrorMessage = 'Falha ao enviar sua pontuação ao servidor do ranking online.';
+          console.warn('Erro ao enviar sessão ao Supabase:', err2);
+          return { ok: false, mode: 'error', error: err2.message, row: fullRow };
         }
       }
     }
 
+    lastConnectionState = 'unconfigured';
     const list = JSON.parse(localStorage.getItem(LS_SESSIONS) || '[]');
     list.push(fullRow);
     localStorage.setItem(LS_SESSIONS, JSON.stringify(list));
-    return fullRow;
+    return { ok: true, mode: 'unconfigured', row: fullRow };
   }
 
   async function fetchAllSessions() {
-    if (isOnline()) {
+    if (isConfigured()) {
       try {
-        return await sbFetch('game_sessions?select=*&order=score.desc,created_at.asc&limit=5000');
+        const rows = await sbFetch('game_sessions?select=*&order=score.desc,created_at.asc&limit=5000');
+        lastConnectionState = 'online';
+        lastErrorMessage = '';
+        return { mode: 'online', rows: rows || [], error: '' };
       } catch (err) {
+        lastConnectionState = 'error';
+        lastErrorMessage = 'Não foi possível carregar o ranking online. Verifique a conexão e tente novamente.';
         console.warn('Erro ao ler sessões do Supabase:', err);
+        return { mode: 'error', rows: [], error: lastErrorMessage };
       }
     }
-    return JSON.parse(localStorage.getItem(LS_SESSIONS) || '[]');
+    lastConnectionState = 'unconfigured';
+    return {
+      mode: 'unconfigured',
+      rows: JSON.parse(localStorage.getItem(LS_SESSIONS) || '[]'),
+      error: '',
+    };
   }
 
   async function fetchAllQuizAnswers() {
-    if (isOnline()) {
+    if (isConfigured()) {
       try {
-        return await sbFetch('quiz_answers?select=*&limit=10000');
+        const rows = await sbFetch('quiz_answers?select=*&limit=10000');
+        lastConnectionState = 'online';
+        lastErrorMessage = '';
+        return rows || [];
       } catch (err) {
+        lastConnectionState = 'error';
         console.warn('Erro ao ler quiz do Supabase:', err);
+        return [];
       }
     }
     return JSON.parse(localStorage.getItem(LS_QUIZ) || '[]');
   }
 
   /**
-   * Comparador oficial de desempate (Frente 4):
+   * Comparador oficial de desempate:
    * 1) Maior pontuação
    * 2) Mais corações restantes / estrelas
    * 3) Mais acertos no quiz
@@ -192,12 +257,9 @@ window.GameBackend = (() => {
     return a.created_at > b.created_at ? 1 : -1;
   }
 
-  /**
-   * Calcula Ranking Geral (melhor pontuação por pessoa: nome + área)
-   * e Ranking por Área (média das melhores pontuações + melhor da área).
-   */
   async function getRankings() {
-    const sessions = await fetchAllSessions();
+    const res = await fetchAllSessions();
+    const sessions = res.rows;
     const bestByPlayer = new Map();
 
     for (const s of sessions) {
@@ -234,7 +296,8 @@ window.GameBackend = (() => {
     const totalItems = sessions.reduce((acc, s) => acc + (s.items_collected || 0), 0);
 
     return {
-      mode: isOnline() ? 'online' : 'local',
+      mode: res.mode, // 'online' | 'unconfigured' | 'error'
+      error: res.error,
       totalSessions: sessions.length,
       totalPlayers: generalAll.length,
       totalItems,
@@ -265,18 +328,42 @@ window.GameBackend = (() => {
     }));
   }
 
-  async function resetRanking(passcode) {
-    if (passcode !== window.GAME_CONFIG.adminPasscode) {
-      throw new Error('Senha administrativa inválida.');
+  // Validação administrativa 100% no servidor (ZERO senha no JavaScript público)
+  async function verifyAdminPasscode(passcode) {
+    if (!passcode || !passcode.trim()) {
+      return { ok: false, message: 'Digite a senha administrativa.' };
     }
-
-    if (isOnline()) {
-      await sbFetch('rpc/reset_game_ranking', {
+    if (!isConfigured()) {
+      return {
+        ok: false,
+        message: 'Painel admin protegido no servidor: conecte o Supabase em config.js e rode o supabase-schema.sql para habilitar o login administrativo.',
+      };
+    }
+    try {
+      const valid = await sbFetch('rpc/verify_admin_passcode', {
         method: 'POST',
-        body: JSON.stringify({ passcode }),
+        body: JSON.stringify({ passcode: passcode.trim() }),
       });
+      if (valid === true) {
+        return { ok: true };
+      }
+      return { ok: false, message: 'Senha administrativa inválida.' };
+    } catch (err) {
+      return { ok: false, message: `Erro ao validar no servidor: ${err.message}` };
     }
+  }
 
+  async function resetRanking(passcode) {
+    if (!isConfigured()) {
+      throw new Error('Reset protegido no servidor: conecte o Supabase para zerar o ranking online.');
+    }
+    if (!passcode || !passcode.trim()) {
+      throw new Error('Informe a senha administrativa para confirmar o reset no servidor.');
+    }
+    await sbFetch('rpc/reset_game_ranking', {
+      method: 'POST',
+      body: JSON.stringify({ passcode: passcode.trim() }),
+    });
     localStorage.removeItem(LS_SESSIONS);
     localStorage.removeItem(LS_QUIZ);
     return true;
@@ -303,7 +390,9 @@ window.GameBackend = (() => {
   }
 
   return {
+    isConfigured,
     isOnline,
+    getStatus,
     makePlayerKey,
     getSavedPlayer,
     savePlayer,
@@ -312,6 +401,7 @@ window.GameBackend = (() => {
     recordSession,
     getRankings,
     getQuizStats,
+    verifyAdminPasscode,
     resetRanking,
     downloadCSV,
   };

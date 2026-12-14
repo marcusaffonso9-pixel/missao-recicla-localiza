@@ -125,6 +125,28 @@ window.SoundFX = (() => {
       tone(523, 0.16, 'triangle', 0.22, 0.1, 1046);
       tone(784, 0.34, 'triangle', 0.24, 0.22, 1318);
     },
+    blockHit() {
+      tone(587.33, 0.08, 'square', 0.12, 0, 880);
+      tone(1174.66, 0.16, 'triangle', 0.2, 0.05, 1318.5);
+    },
+    checkpoint() {
+      tone(523.25, 0.1, 'triangle', 0.18, 0);
+      tone(659.25, 0.1, 'triangle', 0.18, 0.08);
+      tone(1046.5, 0.24, 'triangle', 0.22, 0.16);
+    },
+    criticalHit() {
+      tone(330, 0.1, 'sawtooth', 0.2, 0, 880);
+      tone(880, 0.16, 'square', 0.15, 0.05, 1320);
+      tone(1320, 0.22, 'triangle', 0.22, 0.11, 1760);
+    },
+    starPower() {
+      const notes = [659.25, 783.99, 1046.5, 1318.5];
+      notes.forEach((n, i) => tone(n, 0.12, 'triangle', 0.2, i * 0.06));
+    },
+    actChange() {
+      tone(190, 0.18, 'sawtooth', 0.2, 0, 110);
+      tone(145, 0.28, 'square', 0.15, 0.12, 85);
+    },
     victory() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
       const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52, 0.64, 0.78];

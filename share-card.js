@@ -1,7 +1,8 @@
 /**
  * Gerador de Card de Compartilhamento (Story 1080x1920) — Missão Recicla: Localiza Urbanismo
- * Identidade CicloTrash / Rastilho: foto estilizada (ou avatar), nome, área, posição,
- * pontuação, estrelas, selo meta 800 pts, números reais e QR code + link.
+ * Identidade CicloTrash / Rastilho: foto estilizada (ou avatar novo), nome, área, posição real
+ * (omitida se desconhecida — nunca inventa #1), pontuação, estrelas, selo lata dourada secreta,
+ * números oficiais atualizados e QR code + link.
  */
 window.ShareCard = (() => {
   function loadImg(src) {
@@ -25,12 +26,13 @@ window.ShareCard = (() => {
     playerName,
     area,
     score,
-    rank,
-    stars,
-    items,
-    bossDefeated,
-    photoUrl,
-    avatarUrl,
+    rank = null,
+    stars = 0,
+    items = 0,
+    goldenCans = 0,
+    bossDefeated = false,
+    photoUrl = '',
+    avatarUrl = '',
   }) {
     const W = 1080;
     const H = 1920;
@@ -39,11 +41,12 @@ window.ShareCard = (() => {
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
+    const hasValidRank = Number.isInteger(rank) && rank > 0;
+
     // Fundo CicloTrash / Rastilho (verde-escuro com faixas diagonais vibrantes)
     ctx.fillStyle = '#273E24';
     ctx.fillRect(0, 0, W, H);
 
-    // Formas geométricas dinâmicas no fundo
     ctx.fillStyle = 'rgba(250, 85, 29, 0.22)';
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -66,28 +69,36 @@ window.ShareCard = (() => {
 
     // Selo topo
     ctx.fillStyle = '#FA551D';
-    roundRect(ctx, W / 2 - 330, 86, 660, 62, 31);
+    roundRect(ctx, W / 2 - 330, 82, 660, 62, 31);
     ctx.fill();
     ctx.fillStyle = '#FFFDE8';
     ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('LOCALIZA RECICLA  ·  CICLOTRASH', W / 2, 118);
+    ctx.fillText('LOCALIZA RECICLA  ·  CICLOTRASH', W / 2, 114);
+
+    // Lata de destaque sutil no canto superior direito
+    const highlightCan = await loadImg('assets/items/destaque_lata.webp');
+    if (highlightCan) {
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(highlightCan, W - 210, 162, 138, 138);
+      ctx.restore();
+    }
 
     // Título principal
     ctx.font = '400 108px "Anton", Impact, sans-serif';
     ctx.fillStyle = '#FFFDE8';
-    ctx.fillText('MISSÃO RECICLA', W / 2, 245);
+    ctx.fillText('MISSÃO RECICLA', W / 2, 238);
     ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#C8CE4A';
-    ctx.fillText('LOCALIZA URBANISMO', W / 2, 320);
+    ctx.fillText('LOCALIZA URBANISMO', W / 2, 312);
 
-    // Moldura circular estilizada com foto do jogador (ou avatar escolhido)
+    // Moldura circular estilizada com foto consentida do jogador (ou avatar novo)
     const cx = W / 2;
-    const cy = 560;
-    const radius = 175;
+    const cy = 548;
+    const radius = 170;
 
-    // Halo laranja/lima
     ctx.fillStyle = '#FA551D';
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 18, 0, Math.PI * 2);
@@ -106,128 +117,153 @@ window.ShareCard = (() => {
       ctx.fillStyle = '#FFFDE8';
       ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
       if (photoUrl) {
-        // Cover circular para foto real
         const scale = Math.max((radius * 2) / portraitImg.width, (radius * 2) / portraitImg.height);
         const dw = portraitImg.width * scale;
         const dh = portraitImg.height * scale;
         ctx.drawImage(portraitImg, cx - dw / 2, cy - dh / 2, dw, dh);
       } else {
-        // Contain para avatar ilustrado transparente
-        const pad = 20;
+        const pad = 16;
         const scale = Math.min((radius * 2 - pad) / portraitImg.width, (radius * 2 - pad) / portraitImg.height);
         const dw = portraitImg.width * scale;
         const dh = portraitImg.height * scale;
-        ctx.drawImage(portraitImg, cx - dw / 2, cy - dh / 2 + 8, dw, dh);
+        ctx.drawImage(portraitImg, cx - dw / 2, cy - dh / 2 + 12, dw, dh);
       }
       ctx.restore();
     }
 
-    // Selo de posição no ranking sobre a borda da foto
-    ctx.fillStyle = '#1B198C';
-    ctx.strokeStyle = '#C8CE4A';
-    ctx.lineWidth = 6;
-    roundRect(ctx, cx + 80, cy + 92, 165, 74, 37);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#C8CE4A';
-    ctx.font = '400 46px "Anton", Impact, sans-serif';
-    ctx.fillText(`#${rank || 1}`, cx + 162, cy + 131);
+    // Selo de posição real no ranking (SOMENTE se rank conhecido — nunca inventar #1!)
+    if (hasValidRank) {
+      ctx.fillStyle = '#1B198C';
+      ctx.strokeStyle = '#C8CE4A';
+      ctx.lineWidth = 6;
+      roundRect(ctx, cx + 78, cy + 88, 165, 74, 37);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#C8CE4A';
+      ctx.font = '400 46px "Anton", Impact, sans-serif';
+      ctx.fillText(`#${rank}`, cx + 160, cy + 127);
+    }
 
     // Nome do colaborador e Área
     ctx.fillStyle = '#FFFDE8';
     ctx.font = '400 72px "Anton", Impact, sans-serif';
     const cleanName = String(playerName || 'Jogador').toUpperCase().slice(0, 24);
-    ctx.fillText(cleanName, cx, 822);
+    ctx.fillText(cleanName, cx, 804);
 
     ctx.fillStyle = '#C8CE4A';
-    roundRect(ctx, cx - 230, 864, 460, 52, 26);
+    roundRect(ctx, cx - 240, 846, 480, 52, 26);
     ctx.fill();
     ctx.fillStyle = '#273E24';
     ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(String(area || 'Localiza Urbanismo').toUpperCase().slice(0, 28), cx, 891);
+    ctx.fillText(String(area || 'Localiza Urbanismo').toUpperCase().slice(0, 28), cx, 873);
 
     // Card creme central com pontuação + métricas
     ctx.fillStyle = '#FFFDE8';
     ctx.strokeStyle = '#FA551D';
     ctx.lineWidth = 8;
-    roundRect(ctx, 84, 960, W - 168, 430, 36);
+    roundRect(ctx, 84, 938, W - 168, 420, 36);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#273E24';
     ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('MINHA PONTUAÇÃO', cx, 1020);
+    ctx.fillText('MINHA PONTUAÇÃO', cx, 996);
 
     ctx.fillStyle = '#FA551D';
-    ctx.font = '400 154px "Anton", Impact, sans-serif';
-    ctx.fillText(`${score} PTS`, cx, 1142);
+    ctx.font = '400 150px "Anton", Impact, sans-serif';
+    ctx.fillText(`${score} PTS`, cx, 1114);
 
-    // 3 caixinhas: Posição, Estrelas, Recicláveis
-    const boxes = [
-      { label: 'RANKING', val: `#${rank || 1}` },
-      { label: 'ESTRELAS', val: `${stars || 0}/9 ★` },
-      { label: 'RECICLÁVEIS', val: `${items || 0}` },
-    ];
-    const bw = 264;
+    // Caixinhas de métricas (se posição desconhecida, exibe só Estrelas e Recicláveis!)
+    const boxes = hasValidRank
+      ? [
+          { label: 'RANKING', val: `#${rank}` },
+          { label: 'ESTRELAS', val: `${stars || 0}/9 ★` },
+          { label: 'RECICLÁVEIS', val: `${items || 0}` },
+        ]
+      : [
+          { label: 'ESTRELAS', val: `${stars || 0}/9 ★` },
+          { label: 'RECICLÁVEIS', val: `${items || 0}` },
+        ];
+
+    const bw = boxes.length === 3 ? 264 : 390;
     const gap = 24;
-    const startX = cx - (bw * 3 + gap * 2) / 2;
+    const startX = cx - (bw * boxes.length + gap * (boxes.length - 1)) / 2;
     boxes.forEach((b, i) => {
       const bx = startX + i * (bw + gap);
       ctx.fillStyle = '#273E24';
-      roundRect(ctx, bx, 1236, bw, 118, 22);
+      roundRect(ctx, bx, 1208, bw, 118, 22);
       ctx.fill();
       ctx.fillStyle = '#C8CE4A';
       ctx.font = '400 48px "Anton", Impact, sans-serif';
-      ctx.fillText(b.val, bx + bw / 2, 1282);
+      ctx.fillText(b.val, bx + bw / 2, 1254);
       ctx.fillStyle = '#FFFDE8';
       ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(b.label, bx + bw / 2, 1328);
+      ctx.fillText(b.label, bx + bw / 2, 1300);
     });
 
-    // Selo Meta do Dia ou Chefão Capturado
-    if (score >= 800 || bossDefeated) {
-      ctx.fillStyle = '#16A34A';
-      roundRect(ctx, cx - 320, 1424, 640, 62, 31);
+    // Selos de conquista (Lata Dourada Secreta + Meta / Chefão)
+    let badgeY = 1392;
+    if (goldenCans > 0) {
+      ctx.fillStyle = '#FACC15';
+      ctx.strokeStyle = '#92400E';
+      ctx.lineWidth = 4;
+      roundRect(ctx, cx - 350, badgeY, 700, 56, 28);
       ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
-      const badgeTxt = score >= 800
-        ? 'META DO DIA BATIDA (800+ PTS)!'
-        : 'SUPER CHEFÃO CAPTURADO NO CONTÊINER!';
-      ctx.fillText(badgeTxt, cx, 1456);
+      ctx.stroke();
+      ctx.fillStyle = '#273E24';
+      ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+      const canLabel = goldenCans > 1
+        ? `★ ${goldenCans} LATAS DOURADAS SECRETAS ENCONTRADAS!`
+        : '★ LATA DOURADA SECRETA ENCONTRADA!';
+      ctx.fillText(canLabel, cx, badgeY + 29);
+      badgeY += 68;
     }
 
-    // Rodapé com QR Code + link + números reais do programa
+    if (score >= 800 || bossDefeated) {
+      ctx.fillStyle = '#16A34A';
+      roundRect(ctx, cx - 350, badgeY, 700, 56, 28);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+      const badgeTxt = bossDefeated && score >= 800
+        ? 'CHEFÃO CAPTURADO + META 800+ PTS!'
+        : score >= 800
+        ? 'META DO DIA BATIDA (800+ PTS)!'
+        : 'SUPER CHEFÃO CAPTURADO NO CONTÊINER!';
+      ctx.fillText(badgeTxt, cx, badgeY + 29);
+    }
+
+    // Rodapé com QR Code + link + números oficiais atualizados (14/12/2026)
     ctx.fillStyle = 'rgba(255, 253, 232, 0.1)';
-    roundRect(ctx, 84, 1524, W - 168, 290, 28);
+    roundRect(ctx, 84, 1538, W - 168, 276, 28);
     ctx.fill();
 
     const qrImg = await loadImg('qrcode-missao-recicla.png');
     if (qrImg) {
       ctx.fillStyle = '#FFFDE8';
-      roundRect(ctx, 118, 1554, 230, 230, 20);
+      roundRect(ctx, 118, 1564, 224, 224, 20);
       ctx.fill();
-      ctx.drawImage(qrImg, 130, 1566, 206, 206);
+      ctx.drawImage(qrImg, 130, 1576, 200, 200);
     }
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#C8CE4A';
     ctx.font = '400 44px "Anton", Impact, sans-serif';
-    ctx.fillText('JOGUE E BATA MEU RECORDE!', 382, 1608);
+    ctx.fillText('JOGUE E BATA MEU RECORDE!', 376, 1618);
 
     ctx.fillStyle = '#FFFDE8';
-    ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Aponte a câmera para o QR Code ou acesse:', 382, 1664);
+    ctx.font = '700 25px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Aponte a câmera para o QR Code ou acesse:', 376, 1672);
 
     ctx.fillStyle = '#FA551D';
-    ctx.font = '800 25px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('marcusaffonso9-pixel.github.io/', 382, 1712);
-    ctx.fillText('missao-recicla-localiza', 382, 1746);
+    ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('marcusaffonso9-pixel.github.io/', 376, 1718);
+    ctx.fillText('missao-recicla-localiza', 376, 1752);
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255, 253, 232, 0.85)';
-    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Programa Localiza Recicla: 65 coletas · 7.583,3 kg desviados · Cooperativa Beija-Flor', cx, 1852);
+    ctx.fillStyle = 'rgba(255, 253, 232, 0.88)';
+    ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Programa Localiza Recicla: 68 coletas · 7.840,3 kg desviados · Cooperativa Beija-Flor', cx, 1852);
 
     const dataUrl = canvas.toDataURL('image/png');
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));

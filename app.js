@@ -1,10 +1,12 @@
 /**
- * Controlador de Telas — Missão Recicla: Localiza Urbanismo (Rodada 4)
- * 1) Chefão com 2 botões (PULAR + LANÇAR), zero quiz no meio, mensagem acolhedora no fim do tempo
- * 2) Barrinha de tempo verde->laranja + bônus explícito em TODOS os quizzes (só entre fases)
- * 3) O personagem é o colaborador (nome na partida, tela final, ranking e card)
- * 4) Foto opcional com recorte circular (<=256x256 JPEG) no cadastro, ranking e card
- * 5) Card Story 1080x1920 com Web Share API (imagem anexada) + Baixar imagem + texto limpo
+ * Controlador de Telas — Missão Recicla: Localiza Urbanismo (Super Rodada)
+ * - Mapa de progresso isométrico entre fases (pulável com toque, auto-avanço ~3s)
+ * - Tela final com pódio oficial + herói na pose de comemoração
+ * - Consentimento explícito para foto opcional no cadastro
+ * - Validação administrativa 100% no servidor (zero senha no código cliente)
+ * - Anti-congelamento: pausa automática em visibilitychange / blur com modal confiável
+ * - Card Story 1080x1920 sem posição inventada (omite #rank se desconhecida) + selo Lata Dourada
+ * - Números oficiais atualizados (68 coletas, 7.840,3 kg desviados, etc.)
  */
 (() => {
   const $ = (sel) => document.querySelector(sel);
@@ -21,11 +23,14 @@
   let activeQuizContext = null;
   let pendingPhaseClearIndex = null;
   let adminUnlocked = false;
+  let sessionAdminPass = '';
   let sessionsPlayedThisDevice = Number(localStorage.getItem('mr_runs_count') || '0');
   let quizTimerInterval = null;
+  let mapAutoTimer = null;
+  let mapContinueCallback = null;
 
-  let lastSessionSummary = { score: 0, rank: 1 };
-  let lastShareCard = null; // { dataUrl, blob }
+  let lastSessionSummary = { score: 0, rank: null };
+  let lastShareCard = null;
 
   let secretTapCount = 0;
   let secretTapResetTimer = null;
@@ -73,14 +78,21 @@
     return selectedHeroId === 'maria_latinha' ? 'maria_latinha' : 'ze_coleta';
   }
 
-  function getPlayerPortraitUrl(player) {
-    if (player && (player.photoUrl || player.photo_url)) {
-      return player.photoUrl || player.photo_url;
-    }
-    return window.Sprites.getHeroAvatar((player && player.hero) || getActiveHeroId());
+  function hasConsentedPhoto(player) {
+    if (!player) return false;
+    const url = player.photoUrl || player.photo_url;
+    if (!url) return false;
+    if (player.photoConsent === false) return false;
+    return true;
   }
 
-  // Recorte circular centralizado em 256x256 JPEG leve (Frente 4)
+  function getPlayerPortraitUrl(player, pose = 'idle') {
+    if (hasConsentedPhoto(player)) {
+      return player.photoUrl || player.photo_url;
+    }
+    return window.Sprites.getHeroAvatar((player && player.hero) || getActiveHeroId(), pose);
+  }
+
   function processPhotoFile(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -106,21 +118,24 @@
     });
   }
 
-  function syncPhotoPreviewUI(url) {
+  function syncPhotoPreviewUI(url, consentChecked = null) {
     draftPhotoUrl = url || '';
     const img = $('#photo-preview-img');
     const ph = $('#photo-preview-placeholder');
     const rm = $('#btn-remove-photo');
+    const chk = $('#input-photo-consent');
     if (draftPhotoUrl) {
       img.src = draftPhotoUrl;
       img.style.display = 'block';
       ph.style.display = 'none';
       rm.style.display = 'inline-block';
+      if (consentChecked !== null && chk) chk.checked = Boolean(consentChecked);
     } else {
       img.style.display = 'none';
       img.src = '';
       ph.style.display = 'block';
       rm.style.display = 'none';
+      if (chk) chk.checked = false;
     }
   }
 
@@ -142,13 +157,13 @@
   }
 
   function renderHeroCards() {
-    const zeUrl = window.Sprites.getHeroAvatar('ze_coleta');
-    const mariaUrl = window.Sprites.getHeroAvatar('maria_latinha');
+    const zeUrl = window.Sprites.getHeroAvatar('ze_coleta', 'idle');
+    const mariaUrl = window.Sprites.getHeroAvatar('maria_latinha', 'idle');
 
     $('#showcase-ze').src = zeUrl;
     $('#showcase-maria').src = mariaUrl;
-    $('#card-img-ze').src = zeUrl;
-    $('#card-img-maria').src = mariaUrl;
+    $('#card-img-ze').src = window.Sprites.getHeroAvatar('ze_coleta', 'celebrate');
+    $('#card-img-maria').src = window.Sprites.getHeroAvatar('maria_latinha', 'celebrate');
 
     $$('.hero-card').forEach((card) => {
       card.addEventListener('click', () => {
@@ -168,8 +183,8 @@
     const howtoChip = $('#howto-hero-chip');
 
     if (currentPlayer) {
-      const portrait = getPlayerPortraitUrl(currentPlayer);
-      const isPhoto = Boolean(currentPlayer.photoUrl);
+      const portrait = getPlayerPortraitUrl(currentPlayer, 'idle');
+      const isPhoto = hasConsentedPhoto(currentPlayer);
       const imgStyle = isPhoto ? 'object-fit:cover;' : 'object-fit:contain;background:#FFF;';
 
       wrap.innerHTML = `
@@ -183,7 +198,7 @@
         window.SoundFX.click();
         $('#input-name').value = currentPlayer.name;
         $('#input-area').value = currentPlayer.area;
-        syncPhotoPreviewUI(currentPlayer.photoUrl || '');
+        syncPhotoPreviewUI(currentPlayer.photoUrl || '', Boolean(currentPlayer.photoConsent && currentPlayer.photoUrl));
         syncHeroCardSelection();
         showScreen('screen-register');
       });
@@ -215,11 +230,73 @@
       updatePlayerChips();
       showScreen('screen-howto');
     } else {
-      syncPhotoPreviewUI('');
+      syncPhotoPreviewUI('', false);
       showScreen('screen-register');
     }
   }
 
+  // =========================================================================
+  // MAPA DE PROGRESSO ISOMÉTRICO (4 pontos sobrepostos — ~3s ou toque para pular)
+  // =========================================================================
+  function clearMapTimer() {
+    if (mapAutoTimer) {
+      clearInterval(mapAutoTimer);
+      mapAutoTimer = null;
+    }
+  }
+
+  function advanceFromMap() {
+    clearMapTimer();
+    const cb = mapContinueCallback;
+    mapContinueCallback = null;
+    if (cb) cb();
+  }
+
+  function showProgressMap(stageIndex, onContinue) {
+    clearMapTimer();
+    mapContinueCallback = onContinue;
+
+    const stageTitles = [
+      'PARADA 1: A SEDE LOCALIZA',
+      'PARADA 2: O CAMINHO DA COLETA',
+      'PARADA 3: O GALPÃO BEIJA-FLOR',
+      'DESAFIO FINAL: PÁTIO DO CHEFÃO!',
+    ];
+    $('#map-title').textContent = stageTitles[stageIndex] || 'MAPA DA MISSÃO';
+    $('#map-pill').textContent = stageIndex === 3 ? 'DESAFIO FINAL' : `FASE ${stageIndex + 1} DE 3`;
+
+    $$('#map-board .map-node').forEach((node) => {
+      const idx = Number(node.dataset.stage);
+      const dot = node.querySelector('.map-dot');
+      node.classList.remove('current', 'cleared');
+      if (idx < stageIndex) {
+        node.classList.add('cleared');
+        dot.textContent = '★';
+      } else if (idx === stageIndex) {
+        node.classList.add('current');
+        dot.textContent = idx === 3 ? '🔥' : String(idx + 1);
+      } else {
+        dot.textContent = idx === 3 ? '🔥' : String(idx + 1);
+      }
+    });
+
+    let left = 3;
+    $('#map-countdown').textContent = `Avança em ${left}s · toque para pular`;
+    showScreen('screen-map');
+
+    mapAutoTimer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        advanceFromMap();
+      } else {
+        $('#map-countdown').textContent = `Avança em ${left}s · toque para pular`;
+      }
+    }, 1000);
+  }
+
+  // =========================================================================
+  // QUIZ ENTRE FASES (nunca no chefão, barrinha de tempo visível em todos)
+  // =========================================================================
   function pickQuestionForStage(phaseIndex) {
     const bank = window.GAME_CONFIG.quizBank;
     let preferredId = null;
@@ -231,7 +308,6 @@
     let q = preferredId ? bank.find((item) => item.id === preferredId && !sessionQuestionIds.includes(item.id)) : null;
 
     if (!q) {
-      // Só perguntas de fase (exclui #16 que era do chefão ou inclui todas do banco variado)
       const pool = bank.filter((item) => !sessionQuestionIds.includes(item.id));
       q = pool[Math.floor(Math.random() * pool.length)] || bank[0];
     }
@@ -253,7 +329,6 @@
       .trim();
   }
 
-  // Frente 2: Barrinha de tempo visível (verde -> laranja) em TODOS os quizzes (só entre fases!)
   function openQuizModal({ phaseIndex }) {
     clearQuizTimer();
     activeQuizContext = { phaseIndex };
@@ -356,25 +431,25 @@
 
   function openPhaseClearModal({ phaseIndex, phaseName, phaseItems, phaseScore, totalScore, heroId }) {
     pendingPhaseClearIndex = phaseIndex;
-    $('#pc-hero-img').src = window.Sprites.getHeroAvatar(heroId);
+    $('#pc-hero-img').src = window.Sprites.getHeroAvatar(heroId, 'celebrate');
     $('#pc-phase-name').textContent = `${phaseName.toUpperCase()} SUPERADA!`;
 
     const meta = [
-      { key: 'papel', icon: '📦', label: 'Papel' },
-      { key: 'pet', icon: '🧴', label: 'PET' },
-      { key: 'plastico', icon: '♻️', label: 'Plástico' },
-      { key: 'vidro', icon: '🍾', label: 'Vidro' },
-      { key: 'latinha', icon: '🥫', label: 'Latinha' },
+      { key: 'papel', img: 'assets/items/papel.webp', label: 'Papel' },
+      { key: 'pet', img: 'assets/items/pet.webp', label: 'PET' },
+      { key: 'vidro', img: 'assets/items/vidro.webp', label: 'Vidro' },
+      { key: 'latinha', img: 'assets/items/latinha.webp', label: 'Latinha' },
+      { key: 'lata_dourada', img: 'assets/items/lata_dourada.webp', label: 'Ouro' },
     ];
 
     let sumItems = 0;
     $('#pc-items-grid').innerHTML = meta
       .map((m) => {
         const qt = phaseItems[m.key] || 0;
-        sumItems += qt;
+        if (m.key !== 'lata_dourada') sumItems += qt;
         return `
           <div class="pc-item-box">
-            <span class="ic">${m.icon}</span>
+            <img class="pc-ic-img" src="${m.img}" alt="${m.label}" />
             <span class="nm">${m.label}</span>
             <span class="qt">${qt}</span>
           </div>
@@ -394,8 +469,14 @@
     clearQuizTimer();
     $('#overlay-quiz').classList.remove('active');
     if (!activeQuizContext) return;
-    window.GameEngine.continueAfterPhaseQuiz();
     activeQuizContext = null;
+
+    // Mostra o Mapa de Progresso antes da próxima fase / Chefão!
+    const nextStage = window.GameEngine.getNextStageIndex();
+    showProgressMap(nextStage, () => {
+      showScreen('screen-game');
+      window.GameEngine.continueAfterPhaseQuiz();
+    });
   }
 
   function startNewRun() {
@@ -408,8 +489,12 @@
     }
     $('#hud-player-name').textContent = currentPlayer ? currentPlayer.name : '';
     const runTutorial = !localStorage.getItem('mr_tut_done');
-    showScreen('screen-game');
-    window.GameEngine.startSession(heroId, { runTutorial });
+
+    // Mostra o Mapa de Progresso (Parada 1: A Sede) antes de iniciar a partida!
+    showProgressMap(0, () => {
+      showScreen('screen-game');
+      window.GameEngine.startSession(heroId, { runTutorial });
+    });
   }
 
   function lockResultButtonsBriefly() {
@@ -423,11 +508,28 @@
         b.disabled = false;
         b.classList.remove('btn-locked');
       });
-    }, 1200);
+    }, 1150);
   }
 
   function buildShareText(name, score, rank) {
-    return `Eu, ${name}, fiz ${score} pontos e estou em #${rank} no ranking do Missão Recicla: Localiza Urbanismo! Joga também: ${PUBLIC_URL}`;
+    if (Number.isInteger(rank) && rank > 0) {
+      return `Eu, ${name}, fiz ${score} pontos e estou em #${rank} no ranking do Missão Recicla: Localiza Urbanismo! Joga também: ${PUBLIC_URL}`;
+    }
+    return `Eu, ${name}, fiz ${score} pontos no Missão Recicla: Localiza Urbanismo! Joga também: ${PUBLIC_URL}`;
+  }
+
+  function renderBackendAlert(el, mode, errorMsg) {
+    if (!el) return;
+    if (mode === 'online') {
+      el.style.display = 'none';
+      el.textContent = '';
+    } else if (mode === 'error') {
+      el.style.display = 'block';
+      el.textContent = `⚠️ ${errorMsg || 'Falha ao conectar ao ranking online. Verifique sua conexão.'}`;
+    } else {
+      el.style.display = 'block';
+      el.textContent = '⚠️ Ranking online não conectado: configure o Supabase em config.js para compartilhar entre aparelhos (exibindo apenas pontuações locais deste aparelho).';
+    }
   }
 
   async function handleSessionFinish(stats) {
@@ -435,19 +537,22 @@
     localStorage.setItem('mr_runs_count', String(sessionsPlayedThisDevice));
 
     const heroId = getActiveHeroId();
+    const consentedPhoto = hasConsentedPhoto(currentPlayer) ? currentPlayer.photoUrl : '';
+
     await window.GameBackend.recordSession({
       playerName: currentPlayer.name,
       area: currentPlayer.area,
       hero: heroId,
       score: stats.score,
       itemsCollected: stats.itemsCollected,
+      goldenCans: stats.goldenCans || 0,
       bossDefeated: stats.bossDefeated,
       quizCorrect: stats.quizCorrect,
       quizTotal: stats.quizTotal,
       stars: stats.stars || 0,
       heartsRemaining: stats.heartsRemaining || 0,
       totalTimeSec: stats.totalTimeSec || 0,
-      photoUrl: currentPlayer.photoUrl || '',
+      photoUrl: consentedPhoto,
     });
 
     const data = await window.GameBackend.getRankings();
@@ -455,31 +560,47 @@
     const myPosIdx = data.generalAll.findIndex(
       (p) => (p.player_key || window.GameBackend.makePlayerKey(p.player_name, p.area)) === myKey
     );
-    const myRank = myPosIdx >= 0 ? myPosIdx + 1 : 1;
+
+    // Nunca inventar #1 quando a posição é desconhecida ou o ranking está indisponível!
+    const myRank = myPosIdx >= 0 ? myPosIdx + 1 : null;
     const myBestScore = myPosIdx >= 0 ? data.generalAll[myPosIdx].score : stats.score;
 
     lastSessionSummary = { score: stats.score, rank: myRank };
 
-    // Nome do colaborador em destaque na tela final (Frente 3)
+    // Pódio oficial com o personagem na pose de comemoração!
+    $('#res-podium-hero').src = window.Sprites.getHeroAvatar(heroId, 'celebrate');
+
     $('#res-title').textContent = stats.bossDefeated
       ? `MANDOU BEM, ${currentPlayer.name.toUpperCase()}!`
       : `MISSÃO CONCLUÍDA, ${currentPlayer.name.toUpperCase()}!`;
 
-    const portrait = getPlayerPortraitUrl(currentPlayer);
-    const imgStyle = currentPlayer.photoUrl ? 'object-fit:cover;' : 'object-fit:contain;background:#FFF;';
+    const portrait = getPlayerPortraitUrl(currentPlayer, 'celebrate');
+    const imgStyle = consentedPhoto ? 'object-fit:cover;' : 'object-fit:contain;background:#FFF;';
+    const rankSuffix = myRank ? ` · #${myRank} no ranking` : '';
     $('#res-player-badge').innerHTML = `
       <img src="${portrait}" alt="${escapeHtml(currentPlayer.name)}" style="${imgStyle}" />
-      <span>${escapeHtml(currentPlayer.name)} · ${escapeHtml(currentPlayer.area)} · #${myRank} no ranking</span>
+      <span>${escapeHtml(currentPlayer.name)} · ${escapeHtml(currentPlayer.area)}${rankSuffix}</span>
     `;
 
-    // Mensagem acolhedora se o tempo do Chefão acabou sem capturar (Frente 1)
     const bossMsg = $('#res-boss-msg');
     if (!stats.bossDefeated) {
-      bossMsg.textContent = 'O Chefão escapou por pouco! Seus pontos contam no ranking.';
+      bossMsg.textContent = stats.bossPartialBonus > 0
+        ? `O Chefão escapou por pouco! Você garantiu +${stats.bossPartialBonus} pts pelo dano causado e seus pontos contam no ranking.`
+        : 'O Chefão escapou por pouco! Seus pontos contam no ranking.';
       bossMsg.style.display = 'block';
     } else {
       bossMsg.style.display = 'none';
     }
+
+    const goldenBadge = $('#res-golden-badge');
+    if (stats.goldenCans > 0) {
+      goldenBadge.textContent = `★ Selo desbloqueado: ${stats.goldenCans} Lata(s) Dourada(s) Secreta(s) encontrada(s)!`;
+      goldenBadge.style.display = 'block';
+    } else {
+      goldenBadge.style.display = 'none';
+    }
+
+    renderBackendAlert($('#res-backend-warn'), data.mode, data.error);
 
     $('#res-score').textContent = stats.score;
     $('#res-items').textContent = stats.itemsCollected;
@@ -495,8 +616,9 @@
       goalEl.innerHTML = `🎯 Meta de hoje: <strong>${DAILY_GOAL} pts</strong> — faltam só <strong>${faltaMeta} pts</strong>! (${stats.stars || 0}/9 ⭐)`;
     }
 
-    const coletaNum = ((data.totalSessions - 1) % 65) + 1;
-    $('#res-coleta').textContent = `Você fez a coleta nº ${coletaNum} de 65 do Programa Localiza Recicla!`;
+    // Número oficial atualizado: 68 coletas!
+    const coletaNum = ((Math.max(1, data.totalSessions) - 1) % 68) + 1;
+    $('#res-coleta').textContent = `Você fez a coleta nº ${coletaNum} de 68 do Programa Localiza Recicla!`;
 
     const fact = window.GAME_CONFIG.impactFacts[factIndex % window.GAME_CONFIG.impactFacts.length];
     factIndex += 1;
@@ -504,7 +626,7 @@
     $('#res-fact-text').textContent = fact.text;
 
     const nudge = $('#res-nudge');
-    if (myPosIdx > 0) {
+    if (myPosIdx > 0 && myRank) {
       const above = data.generalAll[myPosIdx - 1];
       const diff = Math.max(1, above.score - myBestScore + 1);
       nudge.textContent = `Você está em #${myRank} no geral (melhor: ${myBestScore} pts) — faltam ${diff} pts para passar ${above.player_name} (#${myRank - 1})!`;
@@ -520,7 +642,7 @@
     const sameArea = data.generalAll.filter(
       (p) => p.area.trim().toLowerCase() === currentPlayer.area.trim().toLowerCase()
     );
-    if (sameArea.length > 0) {
+    if (sameArea.length > 0 && myRank) {
       const leader = sameArea[0];
       const leaderKey = leader.player_key || window.GameBackend.makePlayerKey(leader.player_name, leader.area);
       if (leaderKey === myKey) {
@@ -534,7 +656,7 @@
       areaNudge.style.display = 'none';
     }
 
-    // Gerar o Card Story 1080x1920 para compartilhamento (Frente 5)
+    // Card Story 1080x1920 (sem posição inventada + selo lata dourada)
     lastShareCard = null;
     $('#share-card-box').style.display = 'none';
     showScreen('screen-result');
@@ -548,9 +670,10 @@
         rank: myRank,
         stars: stats.stars || 0,
         items: stats.itemsCollected,
+        goldenCans: stats.goldenCans || 0,
         bossDefeated: stats.bossDefeated,
-        photoUrl: currentPlayer.photoUrl || '',
-        avatarUrl: window.Sprites.getHeroAvatar(heroId),
+        photoUrl: consentedPhoto,
+        avatarUrl: window.Sprites.getHeroAvatar(heroId, 'celebrate'),
       });
       if (lastShareCard && lastShareCard.dataUrl) {
         $('#share-card-preview-img').src = lastShareCard.dataUrl;
@@ -568,6 +691,7 @@
     const pinned = $('#rank-my-pinned');
     pinned.innerHTML = '';
 
+    renderBackendAlert($('#rank-backend-alert'), data.mode, data.error);
     $$('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
 
     const myKey = currentPlayer ? window.GameBackend.makePlayerKey(currentPlayer.name, currentPlayer.area) : null;
@@ -575,17 +699,19 @@
     const formatMeta = (p) => {
       const parts = [escapeHtml(p.area)];
       if (p.stars > 0) parts.push(`⭐ ${p.stars}/9`);
+      if (p.golden_cans > 0) parts.push(`★ ${p.golden_cans} Ouro`);
       if (p.quiz_total > 0) parts.push(`Quiz ${p.quiz_correct}/${p.quiz_total}`);
       if (p.total_time_sec > 0) parts.push(`⏱️ ${p.total_time_sec}s`);
       return parts.join(' · ');
     };
 
     const renderAvatarImg = (p) => {
-      const photo = p.photo_url || (myKey && (p.player_key || window.GameBackend.makePlayerKey(p.player_name, p.area)) === myKey && currentPlayer?.photoUrl);
+      const isMe = myKey && (p.player_key || window.GameBackend.makePlayerKey(p.player_name, p.area)) === myKey;
+      const photo = p.photo_url || (isMe && hasConsentedPhoto(currentPlayer) ? currentPlayer.photoUrl : '');
       if (photo) {
         return `<img class="rank-avatar" src="${photo}" alt="${escapeHtml(p.player_name)}" style="object-fit:cover;" />`;
       }
-      return `<img class="rank-avatar" src="${window.Sprites.getHeroAvatar(p.hero)}" alt="${escapeHtml(p.player_name)}" style="object-fit:contain;background:#FFF;" />`;
+      return `<img class="rank-avatar" src="${window.Sprites.getHeroAvatar(p.hero, 'idle')}" alt="${escapeHtml(p.player_name)}" style="object-fit:contain;background:#FFF;" />`;
     };
 
     if (tab === 'general') {
@@ -678,7 +804,9 @@
 
     $('#adm-mode').textContent = data.mode === 'online'
       ? '🟢 Conectado ao Supabase (Ranking Online Compartilhado)'
-      : '🟡 Modo Local (preencha supabase.url e supabase.anonKey em config.js)';
+      : data.mode === 'error'
+      ? '🔴 Erro de conexão ao Supabase'
+      : '🟡 Supabase não configurado em config.js';
     $('#adm-mode').className = `mode-badge ${data.mode === 'online' ? 'online' : ''}`;
     $('#adm-players').textContent = data.totalPlayers;
     $('#adm-sessions').textContent = data.totalSessions;
@@ -700,10 +828,15 @@
       .join('');
   }
 
-  function openPauseModal() {
+  function openPauseModal(reason = 'manual') {
+    if (!window.GameEngine.isActiveGameplay() && reason !== 'manual') return;
     if (window.GameEngine.isPaused()) return;
-    window.SoundFX.click();
+    if (reason === 'manual') window.SoundFX.click();
     window.GameEngine.pause();
+    $('#pause-title').textContent = 'PAUSADO — TOQUE PARA CONTINUAR';
+    $('#pause-desc').textContent = reason === 'visibility'
+      ? 'Você trocou de aba ou saiu da tela. Seu progresso está salvo — toque abaixo para retomar!'
+      : 'Respire fundo e toque abaixo para retomar a coleta!';
     $('#overlay-pause').classList.add('active');
   }
 
@@ -715,6 +848,18 @@
   }
 
   function bindEvents() {
+    // Anti-congelamento: pausar automaticamente ao perder visibilidade ou foco da janela!
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && window.GameEngine.isActiveGameplay()) {
+        openPauseModal('visibility');
+      }
+    });
+    window.addEventListener('blur', () => {
+      if (window.GameEngine.isActiveGameplay()) {
+        openPauseModal('visibility');
+      }
+    });
+
     $('#secret-admin-pill').addEventListener('click', () => {
       secretTapCount += 1;
       clearTimeout(secretTapResetTimer);
@@ -749,7 +894,7 @@
     $('#btn-copy-link-result').addEventListener('click', (e) => copyGameLink(e.currentTarget));
     $('#btn-copy-link-final').addEventListener('click', (e) => copyGameLink(e.currentTarget));
 
-    // Upload de foto opcional (Frente 4)
+    // Foto opcional + checkbox explícito de consentimento
     $('#btn-pick-photo').addEventListener('click', () => {
       window.SoundFX.click();
       $('#input-photo').click();
@@ -760,7 +905,8 @@
       if (!file) return;
       try {
         const dataUrl = await processPhotoFile(file);
-        syncPhotoPreviewUI(dataUrl);
+        // Não marca o consentimento automaticamente — o colaborador decide marcar!
+        syncPhotoPreviewUI(dataUrl, false);
       } catch (err) {
         alert('Não foi possível carregar essa imagem. Você pode tentar outra ou jogar sem foto.');
       }
@@ -769,7 +915,7 @@
 
     $('#btn-remove-photo').addEventListener('click', () => {
       window.SoundFX.click();
-      syncPhotoPreviewUI('');
+      syncPhotoPreviewUI('', false);
     });
 
     $('#form-register').addEventListener('submit', (e) => {
@@ -779,11 +925,15 @@
       const area = $('#input-area').value.trim();
       if (name.length < 2 || !area) return;
 
+      const consentGiven = Boolean($('#input-photo-consent') && $('#input-photo-consent').checked);
+      const finalPhoto = draftPhotoUrl && consentGiven ? draftPhotoUrl : '';
+
       currentPlayer = {
         name,
         area,
         hero: currentPlayer ? currentPlayer.hero : selectedHeroId,
-        photoUrl: draftPhotoUrl || '',
+        photoUrl: finalPhoto,
+        photoConsent: Boolean(finalPhoto && consentGiven),
       };
       selectedHeroId = getActiveHeroId();
       syncHeroCardSelection();
@@ -811,12 +961,22 @@
       startNewRun();
     });
 
+    // Pular / avançar no Mapa de Progresso
+    $('#map-board').addEventListener('click', () => {
+      window.SoundFX.click();
+      advanceFromMap();
+    });
+    $('#btn-map-go').addEventListener('click', () => {
+      window.SoundFX.click();
+      advanceFromMap();
+    });
+
     $('#btn-skip-tut').addEventListener('click', () => {
       window.SoundFX.click();
       window.GameEngine.skipTutorial();
     });
 
-    $('#btn-pause').addEventListener('click', openPauseModal);
+    $('#btn-pause').addEventListener('click', () => openPauseModal('manual'));
     $('#btn-resume-game').addEventListener('click', () => {
       window.SoundFX.click();
       $('#overlay-pause').classList.remove('active');
@@ -840,6 +1000,7 @@
     $('#btn-confirm-exit').addEventListener('click', () => {
       window.SoundFX.click();
       clearQuizTimer();
+      clearMapTimer();
       window.GameEngine.stop();
       $('#overlay-confirm-exit').classList.remove('active');
       $('#overlay-pause').classList.remove('active');
@@ -883,7 +1044,6 @@
       startNewRun();
     });
 
-    // Frente 5: Compartilhar Card PNG via Web Share API (com fallback limpo para WhatsApp)
     $('#btn-share-result').addEventListener('click', async () => {
       window.SoundFX.click();
       const text = buildShareText(currentPlayer.name, lastSessionSummary.score, lastSessionSummary.rank);
@@ -903,11 +1063,9 @@
           if (err && err.name === 'AbortError') return;
         }
       }
-      // Fallback WhatsApp com texto limpo (nome + posição + pontuação + link, sem emoji quebrado)
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     });
 
-    // Baixar imagem PNG do Card (Frente 5)
     $('#btn-download-card').addEventListener('click', () => {
       window.SoundFX.click();
       if (!lastShareCard || !lastShareCard.dataUrl) return;
@@ -952,17 +1110,28 @@
       showScreen('screen-home');
     });
 
+    // Login do Admin 100% validado no servidor via RPC (ZERO senha no JS!)
     $('#form-admin-login').addEventListener('submit', async (e) => {
       e.preventDefault();
       const pass = $('#input-admin-pass').value.trim();
-      if (pass === window.GAME_CONFIG.adminPasscode) {
+      const submitBtn = $('#btn-admin-login-submit');
+      $('#admin-pass-error').textContent = '';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'VALIDANDO NO SERVIDOR...';
+
+      const res = await window.GameBackend.verifyAdminPasscode(pass);
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'ENTRAR NO ADMIN';
+
+      if (res.ok) {
         adminUnlocked = true;
+        sessionAdminPass = pass;
+        $('#input-admin-pass').value = '';
         $('#admin-login-box').style.display = 'none';
         $('#admin-dashboard').style.display = 'block';
-        $('#admin-pass-error').textContent = '';
         await loadAdminDashboard();
       } else {
-        $('#admin-pass-error').textContent = 'Senha incorreta.';
+        $('#admin-pass-error').textContent = res.message || 'Senha administrativa inválida.';
       }
     });
 
@@ -975,7 +1144,7 @@
       const data = await window.GameBackend.getRankings();
       window.GameBackend.downloadCSV(
         'missao-recicla-ranking-geral.csv',
-        ['Posição', 'Nome', 'Área', 'Avatar', 'Melhor Pontuação', 'Estrelas', 'Itens Coletados', 'Chefão Capturado', 'Tempo (s)', 'Data'],
+        ['Posição', 'Nome', 'Área', 'Avatar', 'Melhor Pontuação', 'Estrelas', 'Latas Douradas', 'Itens Coletados', 'Chefão Capturado', 'Tempo (s)', 'Data'],
         data.generalAll.map((p, i) => [
           i + 1,
           p.player_name,
@@ -983,6 +1152,7 @@
           window.GAME_CONFIG.heroes[p.hero]?.role || p.hero,
           p.score,
           p.stars || 0,
+          p.golden_cans || 0,
           p.items_collected,
           p.boss_defeated ? 'Sim' : 'Não',
           p.total_time_sec || '',
@@ -995,13 +1165,14 @@
       const data = await window.GameBackend.getRankings();
       window.GameBackend.downloadCSV(
         'missao-recicla-participantes-partidas.csv',
-        ['Nome', 'Área', 'Avatar', 'Pontuação', 'Estrelas', 'Itens', 'Quiz Acertos', 'Quiz Total', 'Chefão Capturado', 'Tempo (s)', 'Data'],
+        ['Nome', 'Área', 'Avatar', 'Pontuação', 'Estrelas', 'Latas Douradas', 'Itens', 'Quiz Acertos', 'Quiz Total', 'Chefão Capturado', 'Tempo (s)', 'Data'],
         data.sessions.map((s) => [
           s.player_name,
           s.area,
           window.GAME_CONFIG.heroes[s.hero]?.role || s.hero,
           s.score,
           s.stars || 0,
+          s.golden_cans || 0,
           s.items_collected,
           s.quiz_correct,
           s.quiz_total,
@@ -1023,12 +1194,12 @@
 
     $('#btn-reset-ranking').addEventListener('click', async () => {
       const ok = window.confirm(
-        'Tem certeza que deseja ZERAR todo o ranking, partidas e estatísticas do quiz? Essa ação não pode ser desfeita.'
+        'Tem certeza que deseja ZERAR todo o ranking, partidas e estatísticas do quiz no servidor? Essa ação não pode ser desfeita.'
       );
       if (!ok) return;
       try {
-        await window.GameBackend.resetRanking(window.GAME_CONFIG.adminPasscode);
-        alert('Ranking e estatísticas zerados com sucesso!');
+        await window.GameBackend.resetRanking(sessionAdminPass);
+        alert('Ranking e estatísticas zerados com sucesso no servidor!');
         await loadAdminDashboard();
       } catch (err) {
         alert(`Erro ao zerar: ${err.message}`);
@@ -1056,13 +1227,13 @@
         if (hud.comboMult >= 4) buffs.push('💥4X');
         else if (hud.comboMult === 3) buffs.push('⚡3X');
         else if (hud.comboMult === 2) buffs.push('🔥2X');
+        if (hud.starSec > 0) buffs.push(`⭐${hud.starSec}s`);
         if (hud.magnetSec > 0) buffs.push(`🧲${hud.magnetSec}s`);
         if (hud.shield) buffs.push('🛡️');
         $('#hud-buffs').textContent = buffs.join(' ');
 
         $('#btn-skip-tut').style.display = hud.mode === 'tutorial' ? 'inline-block' : 'none';
 
-        // Controles: nas fases = ABAIXAR + PULAR; no Chefão = APENAS LANÇAR + PULAR (2 botões!)
         const isBoss = hud.mode === 'boss' || hud.mode === 'boss_capture';
         $('#btn-touch-duck').style.display = isBoss ? 'none' : 'flex';
         const btnThrow = $('#btn-throw-bin');
@@ -1080,7 +1251,7 @@
 
         $('#hud-phase').textContent =
           isBoss
-            ? `CHEFÃO HP ${hud.bossHp}% · ${hud.timeLeft}s`
+            ? `CHEFÃO ATO ${hud.bossAct} · HP ${hud.bossHpSegments}/${hud.bossMaxSegments} · ${hud.timeLeft}s`
             : `${hud.label} · ${hud.timeLeft}s`;
         $('#hud-bar-fill').style.width = `${Math.round(hud.progress * 100)}%`;
       },
@@ -1095,6 +1266,12 @@
     if (window.location.hash === '#admin') {
       showScreen('screen-admin');
     }
+    window.addEventListener('hashchange', () => {
+      if (window.location.hash === '#admin') {
+        showScreen('screen-admin');
+        if (adminUnlocked) loadAdminDashboard();
+      }
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);
