@@ -14,11 +14,10 @@
 <body>
   <div class="app-shell">
 
-    <!-- 1. TELA DE ABERTURA -->
+    <!-- 1. TELA DE ABERTURA (sem engrenagem pública — admin via #admin ou 5 toques no selo) -->
     <section id="screen-home" class="screen active">
-      <button id="btn-open-admin" class="top-right-gear" title="Painel Admin" aria-label="Painel Admin">⚙️</button>
       <div class="brand-header">
-        <span class="pill">LOCALIZA RECICLA · CICLOTRASH</span>
+        <span id="secret-admin-pill" class="pill" style="cursor:default;user-select:none;">LOCALIZA RECICLA · CICLOTRASH</span>
         <h1>MISSÃO <span>RECICLA</span></h1>
         <p class="brand-sub">Localiza Urbanismo · 3 fases + Super Chefão</p>
       </div>
@@ -37,6 +36,12 @@
       <div class="btn-stack">
         <button id="btn-play-home" class="btn btn-primary">▶ JOGAR AGORA</button>
         <button id="btn-ranking-home" class="btn btn-secondary">🏆 VER RANKING</button>
+        <button id="btn-toggle-home-qr" class="btn btn-ghost">📱 QR CODE PARA CONVIDAR COLEGAS</button>
+      </div>
+
+      <div id="home-qr-box" class="qr-card" style="display:none;">
+        <img src="qrcode-missao-recicla.png" alt="QR Code do jogo Missão Recicla" />
+        <p>Aponte a câmera do celular para abrir o jogo direto no navegador!</p>
       </div>
     </section>
 
@@ -69,7 +74,7 @@
       <span class="pill">ESCOLHA SEU HERÓI</span>
       <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">QUEM VAI PARA A COLETA?</h2>
       <p style="font-size:0.86rem;color:#4C5D49;margin:4px 0 10px;">
-        Mesma jogabilidade — seu personagem aparece ao lado do seu nome no ranking!
+        Mesma jogabilidade — seu personagem fica salvo e aparece ao lado do seu nome no ranking!
       </p>
 
       <div class="hero-grid">
@@ -93,16 +98,14 @@
     <!-- 4. COMO JOGAR -->
     <section id="screen-howto" class="screen">
       <span class="pill indigo">COMO JOGAR</span>
-      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">FÁCIL NO CELULAR!</h2>
-      <p style="font-size:0.86rem;color:#4C5D49;margin:4px 0 10px;">
-        Seu herói corre sozinho. 3 corações por fase — sem game over punitivo!
-      </p>
+      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">FÁCIL NO CELULAR E NO PC!</h2>
+      <div id="howto-hero-chip" style="text-align:left;"></div>
 
       <div class="howto-grid">
         <div class="howto-item">
           <div class="howto-icon">👆</div>
           <strong>PULAR / ABAIXAR</strong>
-          <span>Toque na tela para pular (segure = pulo maior). Deslize para baixo para abaixar.</span>
+          <span>No celular: toque para pular (segure = pula mais alto) e deslize para baixo para abaixar.</span>
         </div>
         <div class="howto-item">
           <div class="howto-icon">♻️</div>
@@ -116,7 +119,11 @@
         </div>
       </div>
 
-      <button id="btn-start-game" class="btn btn-primary">COMEÇAR FASE 1! 🚀</button>
+      <div class="keyboard-hint">
+        ⌨️ <strong>No computador:</strong> use <strong>Espaço</strong> ou seta <strong>↑</strong> para pular e seta <strong>↓</strong> para abaixar.
+      </div>
+
+      <button id="btn-start-game" class="btn btn-primary" style="margin-top:14px;">COMEÇAR FASE 1! 🚀</button>
     </section>
 
     <!-- 5. TELA DO JOGO -->
@@ -131,8 +138,9 @@
           <div id="hud-bar-fill" class="hud-bar-fill"></div>
         </div>
         <div class="hud-group">
-          <button id="btn-mute" class="hud-btn" title="Som">🔊</button>
-          <button id="btn-exit-game" class="hud-btn" title="Sair">✕</button>
+          <button id="btn-pause" class="hud-btn" title="Pausar" aria-label="Pausar">⏸</button>
+          <button id="btn-mute" class="hud-btn" title="Som" aria-label="Som">🔊</button>
+          <button id="btn-exit-game" class="hud-btn hud-btn-exit" title="Sair" aria-label="Sair">✕</button>
         </div>
       </div>
 
@@ -141,8 +149,14 @@
       </div>
 
       <div class="touch-controls">
-        <button id="btn-touch-duck" class="touch-btn">⬇ ABAIXAR</button>
-        <button id="btn-touch-jump" class="touch-btn jump">⬆ PULAR (SEGURE = MAIS ALTO)</button>
+        <button id="btn-touch-duck" class="touch-btn">
+          <span class="touch-main">⬇ ABAIXAR</span>
+          <span class="touch-sub">DESLIZE OU TOQUE</span>
+        </button>
+        <button id="btn-touch-jump" class="touch-btn jump">
+          <span class="touch-main">⬆ PULAR</span>
+          <span class="touch-sub">SEGURE = PULA MAIS ALTO</span>
+        </button>
       </div>
     </section>
 
@@ -175,8 +189,9 @@
 
       <div id="res-nudge" class="nudge-box"></div>
 
-      <div class="btn-stack">
+      <div id="result-actions" class="btn-stack">
         <button id="btn-play-again" class="btn btn-primary">🔄 JOGAR DE NOVO (SUBIR NO RANKING)</button>
+        <button id="btn-share-whatsapp" class="btn btn-whatsapp">📲 COMPARTILHAR RESULTADO NO WHATSAPP</button>
         <div class="btn-row">
           <button id="btn-see-ranking" class="btn btn-secondary">🏆 RANKING</button>
           <button id="btn-see-invite" class="btn btn-indigo">📊 APRESENTAÇÃO</button>
@@ -184,26 +199,27 @@
       </div>
     </section>
 
-    <!-- 7. RANKING GERAL + POR ÁREA -->
+    <!-- 7. RANKING GERAL + POR ÁREA (sem aviso de modo teste) -->
     <section id="screen-ranking" class="screen">
       <span class="pill green">COMPETIÇÃO SAUDÁVEL</span>
       <h2 style="font-size:2rem;color:#273E24;margin-top:6px;">RANKING LOCALIZA RECICLA</h2>
-      <div id="rank-mode-badge" class="mode-badge"></div>
 
       <div class="tabs">
         <button class="tab-btn active" data-tab="general">Geral (Top 10)</button>
         <button class="tab-btn" data-tab="area">Por Área</button>
       </div>
 
+      <div id="rank-rule-note" class="rank-rule-note" style="display:none;"></div>
       <div id="rank-list" class="rank-list"></div>
+      <div id="rank-my-pinned" style="margin-top:10px;"></div>
 
       <div class="btn-row">
-        <button id="btn-rank-play" class="btn btn-primary">▶ JOGAR</button>
+        <button id="btn-rank-play" class="btn btn-primary">▶ JOGAR AGORA</button>
         <button id="btn-rank-home" class="btn btn-secondary">INÍCIO</button>
       </div>
     </section>
 
-    <!-- 8. TELA FINAL (CONVITE PARA A APRESENTAÇÃO) -->
+    <!-- 8. TELA FINAL (CONVITE + QR CODE) -->
     <section id="screen-final" class="screen">
       <span class="pill indigo">OS NÚMEROS REAIS VÊM AÍ</span>
       <h2 style="font-size:2.1rem;color:#273E24;margin-top:8px;">VOCÊS JOGARAM. O PLANETA PONTUOU!</h2>
@@ -215,9 +231,10 @@
         </p>
       </div>
 
-      <p style="font-size:0.88rem;color:#4C5D49;text-align:center;line-height:1.45;">
-        Vale sempre a sua <strong>melhor pontuação</strong>. Rejogue quantas vezes quiser durante a semana oficial!
-      </p>
+      <div class="qr-card">
+        <img src="qrcode-missao-recicla.png" alt="QR Code do jogo Missão Recicla" />
+        <p><strong>Convide sua equipe!</strong> Mostre este QR Code para um colega escanear e jogar agora mesmo.</p>
+      </div>
 
       <div class="btn-stack">
         <button id="btn-final-play" class="btn btn-primary">🔄 JOGAR MAIS UMA VEZ</button>
@@ -225,7 +242,7 @@
       </div>
     </section>
 
-    <!-- 9. PAINEL ADMIN (#admin) -->
+    <!-- 9. PAINEL ADMIN (acesso oculto via #admin ou 5 toques no selo da tela inicial) -->
     <section id="screen-admin" class="screen">
       <span class="pill indigo">ÁREA ADMINISTRATIVA · CICLOTRASH</span>
       <h2 style="font-size:1.9rem;color:#273E24;margin-top:8px;">PAINEL DO RANKING</h2>
@@ -293,6 +310,36 @@
 
   </div>
 
+  <!-- OVERLAY DE PAUSA -->
+  <div id="overlay-pause" class="overlay">
+    <div class="quiz-card" style="max-width:400px;text-align:center;">
+      <span class="pill indigo">JOGO PAUSADO</span>
+      <h2 style="margin-top:10px;">PAUSA NA COLETA</h2>
+      <p style="font-size:0.9rem;color:#41543E;margin:8px 0 16px;">
+        Respire fundo e continue quando estiver pronto!
+      </p>
+      <div class="btn-stack">
+        <button id="btn-resume-game" class="btn btn-primary">▶ CONTINUAR JOGO</button>
+        <button id="btn-pause-exit" class="btn btn-ghost">Sair para o início</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY DE CONFIRMAÇÃO AO SAIR -->
+  <div id="overlay-confirm-exit" class="overlay">
+    <div class="quiz-card" style="max-width:400px;text-align:center;border-color:#DC2626;">
+      <span class="pill" style="background:#DC2626;">CONFIRMAÇÃO</span>
+      <h2 style="margin-top:10px;">SAIR DA PARTIDA?</h2>
+      <p style="font-size:0.9rem;color:#41543E;margin:8px 0 16px;">
+        O progresso e os pontos desta rodada ainda não enviados ao ranking serão perdidos.
+      </p>
+      <div class="btn-stack">
+        <button id="btn-cancel-exit" class="btn btn-secondary">▶ CONTINUAR JOGANDO</button>
+        <button id="btn-confirm-exit" class="btn" style="background:#DC2626;color:#FFF;">SIM, SAIR PARA O INÍCIO</button>
+      </div>
+    </div>
+  </div>
+
   <!-- OVERLAY DE FASE SUPERADA (COMEMORAÇÃO + QUADRO DE ITENS) -->
   <div id="overlay-phase-clear" class="overlay">
     <div class="quiz-card phase-clear-card">
@@ -330,10 +377,16 @@
     </div>
   </div>
 
-  <!-- OVERLAY DO QUIZ -->
+  <!-- OVERLAY DO QUIZ (com cronômetro visível na pergunta-relâmpago do Chefão) -->
   <div id="overlay-quiz" class="overlay">
     <div class="quiz-card">
-      <span id="quiz-badge" class="pill">QUIZ</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span id="quiz-badge" class="pill">QUIZ</span>
+        <span id="quiz-timer-badge" class="pill indigo" style="display:none;">⚡ 12s</span>
+      </div>
+      <div id="quiz-timer-bar-wrap" class="quiz-timer-bar-wrap" style="display:none;">
+        <div id="quiz-timer-bar" class="quiz-timer-bar"></div>
+      </div>
       <h2 id="quiz-title">ATITUDE AMBIENTAL</h2>
       <p id="quiz-question" class="quiz-question"></p>
       <div id="quiz-options" class="quiz-options"></div>

@@ -315,18 +315,19 @@ window.GAME_CONFIG = {
     },
   ],
 
+  // Teto de pontos coletáveis por fase (anti-farm)
+  maxPhaseScore: 300,
+
   // =========================================================================
   // BACKEND SUPABASE (Ranking online compartilhado)
   // Preencha url e anonKey quando criar o projeto gratuito no Supabase.
-  // Enquanto estiverem vazios, o jogo funciona em modo local (localStorage)
-  // para testes internos imediatos.
   // =========================================================================
   supabase: {
     url: '',       // Ex: 'https://SEU-PROJETO.supabase.co'
     anonKey: '',   // Ex: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
   },
 
-  // Senha do Painel Admin (#admin) para exportar CSV e zerar o ranking.
-  // Se usar Supabase, defina a mesma senha na função SQL `reset_game_ranking`.
-  adminPasscode: 'ciclotrash2026',
+  // Senha forte do Painel Admin (#admin ou 5 toques no selo da tela inicial).
+  // Deve ser idêntica à senha configurada na função SQL `reset_game_ranking`.
+  adminPasscode: 'CicloTrash#Localiza2026!',
 };

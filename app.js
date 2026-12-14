@@ -1,24 +1,48 @@
 /**
- * Controlador de Telas, Quiz, Ranking e Painel Admin
+ * Controlador de Telas, Quiz (com cronômetro no Chefão), Ranking,
+ * Pausa/Confirmação, Compartilhamento WhatsApp e Painel Admin oculto.
  * Missão Recicla: Localiza Urbanismo
  */
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
+  const PUBLIC_URL = 'https://marcusaffonso9-pixel.github.io/missao-recicla-localiza/';
+
   let currentPlayer = null;
   let selectedHeroId = 'ze_coleta';
   let sessionQuestionIds = [];
   let factIndex = Math.floor(Math.random() * window.GAME_CONFIG.impactFacts.length);
   let activeQuizContext = null;
+  let pendingPhaseClearIndex = null;
   let adminUnlocked = false;
   let sessionsPlayedThisDevice = Number(localStorage.getItem('mr_runs_count') || '0');
+  let bossQuizInterval = null;
+  let lastSessionScore = 0;
+
+  // Gesto secreto para abrir Admin (5 toques rápidos no selo do topo na Home)
+  let secretTapCount = 0;
+  let secretTapResetTimer = null;
 
   function showScreen(id) {
     $$('.screen').forEach((s) => s.classList.remove('active'));
     const el = $(`#${id}`);
     if (el) el.classList.add('active');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getActiveHeroId() {
+    if (currentPlayer && currentPlayer.hero === 'maria_latinha') return 'maria_latinha';
+    if (currentPlayer && currentPlayer.hero === 'ze_coleta') return 'ze_coleta';
+    return selectedHeroId === 'maria_latinha' ? 'maria_latinha' : 'ze_coleta';
   }
 
   function populateAreas() {
@@ -32,6 +56,12 @@
     }
   }
 
+  function syncHeroCardSelection() {
+    const active = getActiveHeroId();
+    selectedHeroId = active;
+    $$('.hero-card').forEach((c) => c.classList.toggle('selected', c.dataset.hero === active));
+  }
+
   function renderHeroCards() {
     const zeUrl = window.Sprites.getHeroAvatar('ze_coleta');
     const mariaUrl = window.Sprites.getHeroAvatar('maria_latinha');
@@ -43,44 +73,71 @@
 
     $$('.hero-card').forEach((card) => {
       card.addEventListener('click', () => {
+        window.SoundFX.click();
         selectedHeroId = card.dataset.hero;
+        if (currentPlayer) {
+          currentPlayer.hero = selectedHeroId;
+          window.GameBackend.savePlayer(currentPlayer);
+        }
         $$('.hero-card').forEach((c) => c.classList.toggle('selected', c.dataset.hero === selectedHeroId));
       });
     });
   }
 
-  function updateHomePlayerChip() {
+  function updatePlayerChips() {
     const wrap = $('#home-player-wrap');
+    const howtoChip = $('#howto-hero-chip');
+
     if (currentPlayer) {
-      const hero = window.GAME_CONFIG.heroes[currentPlayer.hero] || window.GAME_CONFIG.heroes.ze_coleta;
+      const heroId = getActiveHeroId();
+      const hero = window.GAME_CONFIG.heroes[heroId] || window.GAME_CONFIG.heroes.ze_coleta;
       wrap.innerHTML = `
         <div class="player-chip">
-          <img src="${window.Sprites.getHeroAvatar(hero.id)}" alt="${hero.name}" />
-          <span>${escapeHtml(currentPlayer.name)} · ${escapeHtml(currentPlayer.area)}</span>
+          <img src="${window.Sprites.getHeroAvatar(hero.id)}" alt="${hero.name}" style="object-fit:contain;background:#FFF;" />
+          <span>${escapeHtml(currentPlayer.name)} · ${escapeHtml(currentPlayer.area)} (${hero.name})</span>
         </div>
         <div><button class="small-link" id="btn-switch-player">Trocar jogador / personagem</button></div>
       `;
       $('#btn-switch-player').addEventListener('click', () => {
+        window.SoundFX.click();
         $('#input-name').value = currentPlayer.name;
         $('#input-area').value = currentPlayer.area;
+        syncHeroCardSelection();
         showScreen('screen-register');
       });
+
+      if (howtoChip) {
+        howtoChip.innerHTML = `
+          <div class="player-chip" style="margin-bottom:8px;">
+            <img src="${window.Sprites.getHeroAvatar(hero.id)}" alt="${hero.name}" style="object-fit:contain;background:#FFF;" />
+            <span>Jogando com <strong>${hero.name}</strong></span>
+            <button class="small-link" id="btn-howto-change-hero" style="margin-left:4px;">Trocar</button>
+          </div>
+        `;
+        $('#btn-howto-change-hero').addEventListener('click', () => {
+          window.SoundFX.click();
+          syncHeroCardSelection();
+          showScreen('screen-hero');
+        });
+      }
     } else {
       wrap.innerHTML = '';
+      if (howtoChip) howtoChip.innerHTML = '';
     }
   }
 
-  function escapeHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  // Fluxo padronizado para TODOS os botões JOGAR (Home e Ranking) — Item 3
+  function handlePlayClick() {
+    window.SoundFX.unlock();
+    window.SoundFX.click();
+    if (currentPlayer) {
+      updatePlayerChips();
+      showScreen('screen-howto');
+    } else {
+      showScreen('screen-register');
+    }
   }
 
-  // Sorteio de 4 perguntas sem repetir na sessão:
-  // Na 1ª partida usa as 3 perguntas-tema das fases + relâmpago (1, 2, 3, 16);
-  // Nas partidas seguintes sorteia do banco de 16 perguntas sem repetir.
   function pickQuestionForStage(isBoss, phaseIndex) {
     const bank = window.GAME_CONFIG.quizBank;
     let preferredId = null;
@@ -100,7 +157,17 @@
     return q;
   }
 
+  function clearBossQuizTimer() {
+    if (bossQuizInterval) {
+      clearInterval(bossQuizInterval);
+      bossQuizInterval = null;
+    }
+    $('#quiz-timer-badge').style.display = 'none';
+    $('#quiz-timer-bar-wrap').style.display = 'none';
+  }
+
   function openQuizModal({ isBoss, phaseIndex }) {
+    clearBossQuizTimer();
     activeQuizContext = { isBoss, phaseIndex };
     const q = pickQuestionForStage(isBoss, phaseIndex);
 
@@ -113,7 +180,6 @@
     fb.textContent = '';
     $('#btn-quiz-next').style.display = 'none';
 
-    // Embaralhar alternativas a cada partida (conforme banco-perguntas-quiz-localiza.md)
     const indexed = q.alternativas.map((text, idx) => ({ text, isCorrect: idx === q.correta }));
     for (let i = indexed.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -123,43 +189,69 @@
     const letters = ['A', 'B', 'C'];
     const optsWrap = $('#quiz-options');
     optsWrap.innerHTML = '';
+    let answered = false;
+
+    const finalizeAnswer = (chosenBtn, isCorrect, timedOut = false) => {
+      if (answered) return;
+      answered = true;
+      clearBossQuizTimer();
+      $$('.quiz-opt').forEach((b) => (b.disabled = true));
+
+      const correctIdx = indexed.findIndex((o) => o.isCorrect);
+      if (isCorrect && chosenBtn) {
+        chosenBtn.classList.add('correct');
+        window.SoundFX.quizCorrect();
+        fb.textContent = `✅ ${q.feedback}`;
+      } else {
+        if (chosenBtn) chosenBtn.classList.add('wrong');
+        if (correctIdx >= 0) optsWrap.children[correctIdx].classList.add('correct');
+        window.SoundFX.quizWrong();
+        fb.textContent = timedOut ? `⏱️ Tempo esgotado! ${q.feedback}` : `💡 ${q.feedback}`;
+      }
+      fb.classList.add('show');
+      $('#btn-quiz-next').style.display = 'inline-flex';
+
+      window.GameEngine.applyQuizResult(isCorrect, isBoss);
+      window.GameBackend.recordQuizAnswer({
+        questionId: q.id,
+        correct: isCorrect,
+        playerName: currentPlayer.name,
+        area: currentPlayer.area,
+      });
+    };
 
     indexed.forEach((opt, i) => {
       const btn = document.createElement('button');
       btn.className = 'quiz-opt';
       btn.textContent = `${letters[i]}) ${opt.text}`;
-      btn.addEventListener('click', () => {
-        $$('.quiz-opt').forEach((b) => (b.disabled = true));
-        if (opt.isCorrect) {
-          btn.classList.add('correct');
-          window.SoundFX.quizCorrect();
-          fb.textContent = `✅ ${q.feedback}`;
-        } else {
-          btn.classList.add('wrong');
-          // Destacar a correta
-          const correctIdx = indexed.findIndex((o) => o.isCorrect);
-          if (correctIdx >= 0) optsWrap.children[correctIdx].classList.add('correct');
-          window.SoundFX.quizWrong();
-          fb.textContent = `💡 ${q.feedback}`;
-        }
-        fb.classList.add('show');
-        $('#btn-quiz-next').style.display = 'inline-flex';
-
-        window.GameEngine.applyQuizResult(opt.isCorrect, isBoss);
-        window.GameBackend.recordQuizAnswer({
-          questionId: q.id,
-          correct: opt.isCorrect,
-          playerName: currentPlayer.name,
-          area: currentPlayer.area,
-        });
-      });
+      btn.addEventListener('click', () => finalizeAnswer(btn, opt.isCorrect, false));
       optsWrap.appendChild(btn);
     });
 
+    // Cronômetro visível de 12s para a pergunta-relâmpago do Chefão (Item 9)
+    if (isBoss) {
+      const totalMs = 12000;
+      const startMs = performance.now();
+      const badge = $('#quiz-timer-badge');
+      const barWrap = $('#quiz-timer-bar-wrap');
+      const bar = $('#quiz-timer-bar');
+      badge.style.display = 'inline-block';
+      barWrap.style.display = 'block';
+      badge.textContent = '⚡ 12s';
+      bar.style.width = '100%';
+
+      bossQuizInterval = setInterval(() => {
+        const left = Math.max(0, totalMs - (performance.now() - startMs));
+        badge.textContent = `⚡ ${Math.ceil(left / 1000)}s`;
+        bar.style.width = `${(left / totalMs) * 100}%`;
+        if (left <= 0) {
+          finalizeAnswer(null, false, true);
+        }
+      }, 100);
+    }
+
     $('#overlay-quiz').classList.add('active');
   }
-
-  let pendingPhaseClearIndex = null;
 
   function openPhaseClearModal({ phaseIndex, phaseName, phaseItems, phaseScore, totalScore, heroId }) {
     pendingPhaseClearIndex = phaseIndex;
@@ -198,6 +290,7 @@
 
   function closeQuizAndContinue() {
     window.SoundFX.click();
+    clearBossQuizTimer();
     $('#overlay-quiz').classList.remove('active');
     if (!activeQuizContext) return;
     if (activeQuizContext.isBoss) {
@@ -211,18 +304,40 @@
   function startNewRun() {
     sessionQuestionIds = [];
     window.SoundFX.unlock();
+    const heroId = getActiveHeroId();
+    if (currentPlayer && currentPlayer.hero !== heroId) {
+      currentPlayer.hero = heroId;
+      window.GameBackend.savePlayer(currentPlayer);
+    }
     showScreen('screen-game');
-    window.GameEngine.startSession(currentPlayer.hero);
+    window.GameEngine.startSession(heroId);
+  }
+
+  // Item 4: trava botões da tela final por ~1.2s para toques rápidos de pulo não reiniciarem o jogo
+  function lockResultButtonsBriefly() {
+    const btns = $$('#result-actions button');
+    btns.forEach((b) => {
+      b.disabled = true;
+      b.classList.add('btn-locked');
+    });
+    setTimeout(() => {
+      btns.forEach((b) => {
+        b.disabled = false;
+        b.classList.remove('btn-locked');
+      });
+    }, 1200);
   }
 
   async function handleSessionFinish(stats) {
     sessionsPlayedThisDevice += 1;
     localStorage.setItem('mr_runs_count', String(sessionsPlayedThisDevice));
+    lastSessionScore = stats.score;
 
+    const heroId = getActiveHeroId();
     await window.GameBackend.recordSession({
       playerName: currentPlayer.name,
       area: currentPlayer.area,
-      hero: currentPlayer.hero,
+      hero: heroId,
       score: stats.score,
       itemsCollected: stats.itemsCollected,
       bossDefeated: stats.bossDefeated,
@@ -232,7 +347,9 @@
 
     const data = await window.GameBackend.getRankings();
     const myKey = window.GameBackend.makePlayerKey(currentPlayer.name, currentPlayer.area);
-    const myPosIdx = data.generalAll.findIndex((p) => (p.player_key || window.GameBackend.makePlayerKey(p.player_name, p.area)) === myKey);
+    const myPosIdx = data.generalAll.findIndex(
+      (p) => (p.player_key || window.GameBackend.makePlayerKey(p.player_name, p.area)) === myKey
+    );
     const myRank = myPosIdx >= 0 ? myPosIdx + 1 : 1;
 
     $('#res-title').textContent = stats.bossDefeated
@@ -264,25 +381,29 @@
     }
 
     showScreen('screen-result');
+    lockResultButtonsBriefly();
   }
 
   async function renderRankings(tab = 'general') {
     const data = await window.GameBackend.getRankings();
     const list = $('#rank-list');
-    const badge = $('#rank-mode-badge');
-
-    badge.textContent = data.mode === 'online' ? '🟢 Ranking Online' : '🟡 Modo Teste Local (configure Supabase para ranking online)';
-    badge.className = `mode-badge ${data.mode === 'online' ? 'online' : ''}`;
+    const ruleNote = $('#rank-rule-note');
+    const pinned = $('#rank-my-pinned');
+    pinned.innerHTML = '';
 
     $$('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
 
     const myKey = currentPlayer ? window.GameBackend.makePlayerKey(currentPlayer.name, currentPlayer.area) : null;
 
     if (tab === 'general') {
+      ruleNote.style.display = 'block';
+      ruleNote.textContent = 'Vale sempre a maior pontuação de cada participante (nome + área). Rejogue para subir!';
+
       if (data.generalTop10.length === 0) {
         list.innerHTML = '<p style="text-align:center;color:#546651;font-weight:700;">Nenhuma partida registrada ainda. Seja o primeiro!</p>';
         return;
       }
+
       list.innerHTML = data.generalTop10
         .map((p, idx) => {
           const pKey = p.player_key || window.GameBackend.makePlayerKey(p.player_name, p.area);
@@ -291,9 +412,9 @@
           return `
             <div class="rank-row ${idx === 0 ? 'top-1' : ''} ${isMe ? 'is-me' : ''}">
               <div class="rank-pos">${medal}</div>
-              <img class="rank-avatar" src="${window.Sprites.getHeroAvatar(p.hero)}" alt="${p.hero}" />
+              <img class="rank-avatar" src="${window.Sprites.getHeroAvatar(p.hero)}" alt="${p.hero}" style="object-fit:contain;background:#FFF;" />
               <div class="rank-info">
-                <div class="rank-name">${escapeHtml(p.player_name)}${isMe ? ' (você)' : ''}</div>
+                <div class="rank-name">${escapeHtml(p.player_name)}${isMe ? '<span class="you-pill">VOCÊ</span>' : ''}</div>
                 <div class="rank-area">${escapeHtml(p.area)}</div>
               </div>
               <div class="rank-score">${p.score}</div>
@@ -301,19 +422,48 @@
           `;
         })
         .join('');
+
+      // Se o jogador estiver fora do Top 10, mostra sua posição destacada logo abaixo (Item 8)
+      if (myKey) {
+        const myIdx = data.generalAll.findIndex(
+          (p) => (p.player_key || window.GameBackend.makePlayerKey(p.player_name, p.area)) === myKey
+        );
+        if (myIdx >= 10) {
+          const me = data.generalAll[myIdx];
+          pinned.innerHTML = `
+            <div style="font-size:0.74rem;font-weight:800;color:#1B198C;text-transform:uppercase;margin-bottom:4px;">Sua posição no ranking geral:</div>
+            <div class="rank-row is-me">
+              <div class="rank-pos">${myIdx + 1}º</div>
+              <img class="rank-avatar" src="${window.Sprites.getHeroAvatar(me.hero)}" alt="${me.hero}" style="object-fit:contain;background:#FFF;" />
+              <div class="rank-info">
+                <div class="rank-name">${escapeHtml(me.player_name)}<span class="you-pill">VOCÊ</span></div>
+                <div class="rank-area">${escapeHtml(me.area)}</div>
+              </div>
+              <div class="rank-score">${me.score}</div>
+            </div>
+          `;
+        }
+      }
     } else {
+      // Regra explícita do ranking por área (Item 8)
+      ruleNote.style.display = 'block';
+      ruleNote.textContent =
+        'Regra: ordenado pela média das melhores pontuações dos participantes de cada área (desempate pelo maior recorde individual).';
+
       if (data.areaRanking.length === 0) {
         list.innerHTML = '<p style="text-align:center;color:#546651;font-weight:700;">Nenhuma área pontuou ainda.</p>';
         return;
       }
+
       list.innerHTML = data.areaRanking
         .map((a, idx) => {
           const medal = idx === 0 ? '🏆' : `${idx + 1}º`;
+          const isMyArea = currentPlayer && currentPlayer.area.trim().toLowerCase() === a.area.trim().toLowerCase();
           return `
-            <div class="rank-row ${idx === 0 ? 'top-1' : ''}">
+            <div class="rank-row ${idx === 0 ? 'top-1' : ''} ${isMyArea ? 'is-me' : ''}">
               <div class="rank-pos">${medal}</div>
               <div class="rank-info">
-                <div class="rank-name">${escapeHtml(a.area)}</div>
+                <div class="rank-name">${escapeHtml(a.area)}${isMyArea ? '<span class="you-pill">SUA ÁREA</span>' : ''}</div>
                 <div class="rank-area">${a.players} participante(s) · Melhor: ${a.bestScore} pts (${escapeHtml(a.topPlayer)})</div>
               </div>
               <div class="rank-score">${a.avgScore} <span style="font-size:0.65rem;font-family:sans-serif;color:#273E24;">média</span></div>
@@ -324,12 +474,13 @@
     }
   }
 
-  // Painel Admin
   async function loadAdminDashboard() {
     const data = await window.GameBackend.getRankings();
     const quizStats = await window.GameBackend.getQuizStats();
 
-    $('#adm-mode').textContent = data.mode === 'online' ? '🟢 Conectado ao Supabase' : '🟡 Modo Local (localStorage)';
+    $('#adm-mode').textContent = data.mode === 'online'
+      ? '🟢 Conectado ao Supabase (Ranking Online Compartilhado)'
+      : '🟡 Modo Local (preencha supabase.url e supabase.anonKey em config.js)';
     $('#adm-mode').className = `mode-badge ${data.mode === 'online' ? 'online' : ''}`;
     $('#adm-players').textContent = data.totalPlayers;
     $('#adm-sessions').textContent = data.totalSessions;
@@ -351,17 +502,35 @@
       .join('');
   }
 
+  function openPauseModal() {
+    if (window.GameEngine.isPaused()) return;
+    window.SoundFX.click();
+    window.GameEngine.pause();
+    $('#overlay-pause').classList.add('active');
+  }
+
+  function openConfirmExitModal() {
+    window.SoundFX.click();
+    window.GameEngine.pause();
+    $('#overlay-pause').classList.remove('active');
+    $('#overlay-confirm-exit').classList.add('active');
+  }
+
   function bindEvents() {
-    // Abertura
-    $('#btn-play-home').addEventListener('click', () => {
-      window.SoundFX.unlock();
-      window.SoundFX.click();
-      if (currentPlayer) {
-        showScreen('screen-howto');
-      } else {
-        showScreen('screen-register');
+    // Gesto secreto para Admin: 5 toques rápidos no selo do topo na Home (Item 7)
+    $('#secret-admin-pill').addEventListener('click', () => {
+      secretTapCount += 1;
+      clearTimeout(secretTapResetTimer);
+      secretTapResetTimer = setTimeout(() => { secretTapCount = 0; }, 2500);
+      if (secretTapCount >= 5) {
+        secretTapCount = 0;
+        showScreen('screen-admin');
+        if (adminUnlocked) loadAdminDashboard();
       }
     });
+
+    // Abertura
+    $('#btn-play-home').addEventListener('click', handlePlayClick);
 
     $('#btn-ranking-home').addEventListener('click', () => {
       window.SoundFX.click();
@@ -369,10 +538,10 @@
       renderRankings('general');
     });
 
-    $('#btn-open-admin').addEventListener('click', () => {
+    $('#btn-toggle-home-qr').addEventListener('click', () => {
       window.SoundFX.click();
-      showScreen('screen-admin');
-      if (adminUnlocked) loadAdminDashboard();
+      const box = $('#home-qr-box');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
     });
 
     // Cadastro
@@ -388,41 +557,67 @@
         area,
         hero: currentPlayer ? currentPlayer.hero : selectedHeroId,
       };
-      selectedHeroId = currentPlayer.hero;
-      $$('.hero-card').forEach((c) => c.classList.toggle('selected', c.dataset.hero === selectedHeroId));
+      selectedHeroId = getActiveHeroId();
+      syncHeroCardSelection();
       window.GameBackend.savePlayer(currentPlayer);
-      updateHomePlayerChip();
+      updatePlayerChips();
       showScreen('screen-hero');
     });
 
-    $('#btn-back-home-reg').addEventListener('click', () => { window.SoundFX.click(); showScreen('screen-home'); });
+    $('#btn-back-home-reg').addEventListener('click', () => {
+      window.SoundFX.click();
+      showScreen('screen-home');
+    });
 
     // Escolha do herói
     $('#btn-confirm-hero').addEventListener('click', () => {
       window.SoundFX.click();
       currentPlayer.hero = selectedHeroId;
       window.GameBackend.savePlayer(currentPlayer);
-      updateHomePlayerChip();
+      updatePlayerChips();
       showScreen('screen-howto');
     });
 
     // Como jogar
-    $('#btn-start-game').addEventListener('click', () => { window.SoundFX.click(); startNewRun(); });
+    $('#btn-start-game').addEventListener('click', () => {
+      window.SoundFX.click();
+      startNewRun();
+    });
 
-    // HUD & Controles touch extras
+    // HUD: Pausa, Som e Confirmação ao Sair (Item 5)
+    $('#btn-pause').addEventListener('click', openPauseModal);
+    $('#btn-resume-game').addEventListener('click', () => {
+      window.SoundFX.click();
+      $('#overlay-pause').classList.remove('active');
+      window.GameEngine.resume();
+    });
+    $('#btn-pause-exit').addEventListener('click', openConfirmExitModal);
+
     $('#btn-mute').addEventListener('click', () => {
       const m = window.SoundFX.toggleMute();
       $('#btn-mute').textContent = m ? '🔇' : '🔊';
     });
 
-    $('#btn-exit-game').addEventListener('click', () => {
+    $('#btn-exit-game').addEventListener('click', openConfirmExitModal);
+
+    $('#btn-cancel-exit').addEventListener('click', () => {
       window.SoundFX.click();
+      $('#overlay-confirm-exit').classList.remove('active');
+      window.GameEngine.resume();
+    });
+
+    $('#btn-confirm-exit').addEventListener('click', () => {
+      window.SoundFX.click();
+      clearBossQuizTimer();
       window.GameEngine.stop();
+      $('#overlay-confirm-exit').classList.remove('active');
+      $('#overlay-pause').classList.remove('active');
       $('#overlay-phase-clear').classList.remove('active');
       $('#overlay-quiz').classList.remove('active');
       showScreen('screen-home');
     });
 
+    // Botões touch
     const btnJump = $('#btn-touch-jump');
     btnJump.addEventListener('touchstart', (e) => { e.preventDefault(); window.GameEngine.triggerJumpStart(); }, { passive: false });
     btnJump.addEventListener('touchend', () => window.GameEngine.triggerJumpEnd());
@@ -447,27 +642,52 @@
     // Quiz
     $('#btn-quiz-next').addEventListener('click', closeQuizAndContinue);
 
-    // Resultado
-    $('#btn-play-again').addEventListener('click', startNewRun);
+    // Resultado + Compartilhar WhatsApp (Item 10)
+    $('#btn-play-again').addEventListener('click', () => {
+      window.SoundFX.click();
+      startNewRun();
+    });
+
+    $('#btn-share-whatsapp').addEventListener('click', () => {
+      window.SoundFX.click();
+      const heroName = window.GAME_CONFIG.heroes[getActiveHeroId()]?.name || 'Zé Coleta';
+      const msg = `♻️ Fiz ${lastSessionScore} pontos no jogo *Missão Recicla: Localiza Urbanismo* jogando com ${heroName}! Tente bater meu recorde: ${PUBLIC_URL}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    });
+
     $('#btn-see-ranking').addEventListener('click', () => {
+      window.SoundFX.click();
       showScreen('screen-ranking');
       renderRankings('general');
     });
-    $('#btn-see-invite').addEventListener('click', () => showScreen('screen-final'));
 
-    // Ranking
+    $('#btn-see-invite').addEventListener('click', () => {
+      window.SoundFX.click();
+      showScreen('screen-final');
+    });
+
+    // Ranking (botão JOGAR padronizado com Home — Item 3)
     $$('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => renderRankings(btn.dataset.tab));
+      btn.addEventListener('click', () => {
+        window.SoundFX.click();
+        renderRankings(btn.dataset.tab);
+      });
     });
-    $('#btn-rank-play').addEventListener('click', () => {
-      if (currentPlayer) startNewRun();
-      else showScreen('screen-register');
+    $('#btn-rank-play').addEventListener('click', handlePlayClick);
+    $('#btn-rank-home').addEventListener('click', () => {
+      window.SoundFX.click();
+      showScreen('screen-home');
     });
-    $('#btn-rank-home').addEventListener('click', () => showScreen('screen-home'));
 
-    // Tela final (convite apresentação)
-    $('#btn-final-play').addEventListener('click', startNewRun);
-    $('#btn-final-home').addEventListener('click', () => showScreen('screen-home'));
+    // Tela final
+    $('#btn-final-play').addEventListener('click', () => {
+      window.SoundFX.click();
+      startNewRun();
+    });
+    $('#btn-final-home').addEventListener('click', () => {
+      window.SoundFX.click();
+      showScreen('screen-home');
+    });
 
     // Admin login & ações
     $('#form-admin-login').addEventListener('submit', async (e) => {
@@ -557,7 +777,8 @@
     if (currentPlayer && currentPlayer.hero) {
       selectedHeroId = currentPlayer.hero;
     }
-    updateHomePlayerChip();
+    syncHeroCardSelection();
+    updatePlayerChips();
 
     $('#btn-mute').textContent = window.SoundFX.isMuted() ? '🔇' : '🔊';
 
@@ -571,6 +792,7 @@
             : `${hud.label} · ${hud.timeLeft}s`;
         $('#hud-bar-fill').style.width = `${Math.round(hud.progress * 100)}%`;
       },
+      onRequestPause: openPauseModal,
       onPhaseClear: openPhaseClearModal,
       onTriggerQuiz: openQuizModal,
       onSessionFinish: handleSessionFinish,

@@ -30,8 +30,8 @@ Edite o array `areas` no topo de [`config.js`](./config.js) assim que a Localiza
 
 ## Acesso Admin (Exportar CSV e Zerar Ranking)
 
-1. Acesse `/#admin` (ou clique no ícone ⚙️ na tela inicial).
-2. Digite a senha configurada em `config.js` (padrão: `ciclotrash2026`).
+1. Acesse `/#admin` diretamente **ou** toque **5 vezes rápidas** no selo laranja `"LOCALIZA RECICLA · CICLOTRASH"` no topo da tela inicial (a engrenagem não fica visível ao público).
+2. Digite a senha configurada em `config.js` (padrão forte: `CicloTrash#Localiza2026!`).
 3. No painel você pode:
    - Ver total de participantes, partidas, itens coletados e a tabela de acertos por pergunta do quiz (ordenadas da menor % de acerto para a maior, pronta para o Slide 12 da apresentação).
    - Exportar **3 CSVs** (compatíveis com Excel em português):

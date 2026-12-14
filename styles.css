@@ -511,27 +511,180 @@ h1, h2, h3, .display {
 
 .touch-btn {
   flex: 1;
-  padding: 13px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 12px 10px;
   border-radius: 14px;
   border: 2.5px solid var(--lime);
-  background: rgba(255, 253, 232, 0.14);
+  background: rgba(255, 253, 232, 0.16);
   color: var(--cream);
-  font-family: 'Anton', Impact, sans-serif;
-  font-size: 1.1rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
 }
 
 .touch-btn.jump {
+  flex: 1.35;
   background: var(--orange);
   border-color: var(--cream);
 }
 
+.touch-main {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  line-height: 1.05;
+}
+
+.touch-sub {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0.96;
+}
+
 .touch-btn:active {
   transform: scale(0.97);
+}
+
+.hud-btn-exit {
+  background: #991B1B;
+}
+
+.btn-whatsapp {
+  background: #16A34A;
+  color: #FFFFFF;
+}
+
+.btn-locked,
+.btn:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+.keyboard-hint {
+  background: #EEF2D5;
+  border: 2px solid var(--green-dark);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  color: var(--green-dark);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.qr-card {
+  margin-top: 14px;
+  background: #FFFFFF;
+  border: 2.5px solid var(--green-dark);
+  border-radius: 16px;
+  padding: 14px;
+  text-align: center;
+}
+
+.qr-card img {
+  width: 156px;
+  height: 156px;
+  display: block;
+  margin: 0 auto 8px;
+  border-radius: 10px;
+  border: 2px solid var(--lime);
+}
+
+.qr-card p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #41543E;
+  line-height: 1.35;
+}
+
+.rank-rule-note {
+  background: #EEF2D5;
+  border-left: 4px solid var(--green-dark);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  margin-bottom: 10px;
+  line-height: 1.35;
+}
+
+.quiz-timer-bar-wrap {
+  width: 100%;
+  height: 10px;
+  background: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 10px;
+  border: 1.5px solid var(--green-dark);
+}
+
+.quiz-timer-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--orange), var(--lime));
+  transition: width 0.1s linear;
+}
+
+.you-pill {
+  display: inline-block;
+  background: var(--indigo);
+  color: var(--cream);
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* Celular em pé (retrato): área de jogo ocupa muito mais altura da tela! */
+@media (max-width: 700px) and (orientation: portrait) {
+  .app-shell:has(#screen-game.active) {
+    padding: 0;
+    justify-content: stretch;
+  }
+
+  #screen-game.active {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    max-width: 100%;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    padding: 8px 8px 12px;
+  }
+
+  #screen-game .canvas-wrap {
+    flex: 1 1 auto;
+    aspect-ratio: auto;
+    min-height: 58dvh;
+  }
+
+  #screen-game .touch-controls {
+    margin-top: 10px;
+  }
+
+  #screen-game .touch-btn {
+    padding: 15px 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .screen { padding: 18px 14px; }
+  .howto-grid { grid-template-columns: 1fr; }
+  .stat-grid { grid-template-columns: repeat(3, 1fr); }
+  .pc-items-grid { grid-template-columns: repeat(5, 1fr); gap: 4px; }
 }
 
 /* Modal Quiz */

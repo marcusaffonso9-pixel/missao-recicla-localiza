@@ -58,14 +58,14 @@ create policy "public_insert_quiz" on public.quiz_answers
   for insert with check (question_id between 1 and 50);
 
 -- 4. Função segura para zerar o ranking antes da semana oficial (chamada pelo painel #admin)
--- Troque 'ciclotrash2026' se alterar adminPasscode em config.js.
+-- Troque 'CicloTrash#Localiza2026!' se alterar adminPasscode em config.js.
 create or replace function public.reset_game_ranking(passcode text)
 returns jsonb
 language plpgsql
 security definer
 as $$
 begin
-  if passcode <> 'ciclotrash2026' then
+  if passcode <> 'CicloTrash#Localiza2026!' then
     raise exception 'Senha administrativa inválida';
   end if;
 
