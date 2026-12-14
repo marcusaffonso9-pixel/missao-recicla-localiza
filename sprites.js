@@ -49,7 +49,7 @@ window.Sprites = (() => {
       isDucking = false,
       hurtBlink = false,
       celebrating = false,
-      comboActive = false,
+      comboMult = 1,
       shieldActive = false,
       magnetActive = false,
       dizzyTimer = 0,
@@ -61,10 +61,10 @@ window.Sprites = (() => {
       poseKey = 'jump';
     } else if (isDucking) {
       const duckFrames = ['duckwalk1', 'duckwalk2', 'duckwalk3', 'duckwalk4'];
-      poseKey = duckFrames[Math.floor(animTime * 8.5) % duckFrames.length];
+      poseKey = duckFrames[Math.floor(animTime * 9) % duckFrames.length];
     } else {
       const runFrames = ['run1', 'run2', 'run3', 'run2'];
-      poseKey = runFrames[Math.floor(animTime * 10) % runFrames.length];
+      poseKey = runFrames[Math.floor(animTime * 10.5) % runFrames.length];
     }
 
     const img = bank[poseKey];
@@ -73,12 +73,12 @@ window.Sprites = (() => {
     const feetY = y + h;
     const jumpHeight = Math.max(0, groundY - feetY);
 
-    // 1. Sombra elíptica sempre no chão — encolhe conforme o pulo sobe (Item 12)
+    // 1. Sombra elíptica sempre no chão — encolhe conforme o pulo sobe
     ctx.save();
     const shadowScale = Math.max(0.35, 1 - jumpHeight / 260);
     ctx.fillStyle = `rgba(28, 38, 26, ${0.32 * shadowScale})`;
     ctx.beginPath();
-    ctx.ellipse(centerX, groundY - 2, w * 0.56 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(centerX, groundY - 2, (isDucking ? w * 0.68 : w * 0.56) * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -89,76 +89,79 @@ window.Sprites = (() => {
     ctx.save();
     ctx.translate(centerX, feetY);
 
-    // Aura de ímã (anéis pulsantes)
+    const visualH = isDucking ? h * 0.58 : h;
+
     if (magnetActive) {
       ctx.save();
       const mr = 46 + Math.sin(animTime * 12) * 8;
-      ctx.strokeStyle = 'rgba(250, 85, 29, 0.7)';
+      ctx.strokeStyle = 'rgba(250, 85, 29, 0.72)';
       ctx.lineWidth = 3;
       ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      ctx.arc(0, -h * 0.5, mr, 0, Math.PI * 2);
+      ctx.arc(0, -visualH * 0.5, mr, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Aura de combo 2x
-    if (comboActive && !celebrating) {
-      const grad = ctx.createRadialGradient(0, -h * 0.5, 8, 0, -h * 0.5, h * 0.72);
-      grad.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+    if (comboMult >= 2 && !celebrating) {
+      const grad = ctx.createRadialGradient(0, -visualH * 0.5, 8, 0, -visualH * 0.5, h * 0.72);
+      grad.addColorStop(0, comboMult >= 4 ? 'rgba(250, 85, 29, 0.42)' : 'rgba(250, 204, 21, 0.36)');
       grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, -h * 0.5, h * 0.72, 0, Math.PI * 2);
+      ctx.arc(0, -visualH * 0.5, h * 0.72, 0, Math.PI * 2);
       ctx.fill();
     }
 
     if (ready) {
-      // TODOS os frames são 256x256 ancorados pela base (0.5, 0.97) — mesmo tamanho quadrado!
       const celebrateHop = celebrating ? Math.abs(Math.sin(animTime * 10)) * 22 : 0;
-      const drawSize = h * 1.28;
-      ctx.drawImage(img, -drawSize * 0.5, -drawSize * 0.97 - celebrateHop, drawSize, drawSize);
+      const baseSize = h * 1.28;
+      if (isDucking) {
+        // Agachado DE VERDADE: altura visual = 58% da altura de pé, ancorado pelos pés (0.97)!
+        const drawH = baseSize * 0.58;
+        const drawW = baseSize * 0.84;
+        ctx.drawImage(img, -drawW * 0.5, -drawH * 0.97, drawW, drawH);
+      } else {
+        ctx.drawImage(img, -baseSize * 0.5, -baseSize * 0.97 - celebrateHop, baseSize, baseSize);
+      }
     } else {
       ctx.fillStyle = PALETTE.orange;
-      roundRect(ctx, -22, -h, 44, h, 10);
+      roundRect(ctx, -22, -visualH, 44, visualH, 10);
       ctx.fill();
     }
 
-    // Escudo anti-rejeito (bolha protetora translúcida)
     if (shieldActive) {
       ctx.save();
       ctx.strokeStyle = PALETTE.cyan;
       ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
       ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.arc(0, -h * 0.52, h * 0.64, 0, Math.PI * 2);
+      ctx.arc(0, -visualH * 0.52, visualH * 0.68, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
 
-    // Expressões vivas acima da cabeça (Item 12)
     if (dizzyTimer > 0) {
-      // Estrelinhas girando ao bater
       for (let i = 0; i < 3; i++) {
         const ang = animTime * 8 + (i * Math.PI * 2) / 3;
         const sx = Math.cos(ang) * 22;
-        const sy = -h - 14 + Math.sin(ang) * 7;
+        const sy = -visualH - 14 + Math.sin(ang) * 7;
         ctx.fillStyle = PALETTE.gold;
         ctx.beginPath();
         ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (comboActive && !celebrating) {
-      // Símbolo feliz de combo 2x
+    } else if (comboMult >= 2 && !celebrating) {
       ctx.font = '900 18px "Anton", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = PALETTE.gold;
+      ctx.fillStyle = comboMult >= 4 ? '#FA551D' : comboMult === 3 ? '#38BDF8' : PALETTE.gold;
       ctx.strokeStyle = PALETTE.greenDark;
-      ctx.lineWidth = 3;
-      const fy = -h - 16 + Math.sin(animTime * 9) * 3;
-      ctx.strokeText('★ 2X ★', 0, fy);
-      ctx.fillText('★ 2X ★', 0, fy);
+      ctx.lineWidth = 3.5;
+      const fy = -visualH - 16 + Math.sin(animTime * 9) * 3;
+      const lbl = comboMult >= 4 ? '💥 4X 💥' : comboMult === 3 ? '⚡ 3X ⚡' : '★ 2X ★';
+      ctx.strokeText(lbl, 0, fy);
+      ctx.fillText(lbl, 0, fy);
     }
 
     ctx.restore();
@@ -179,26 +182,45 @@ window.Sprites = (() => {
     ctx.save();
     ctx.translate(x + size / 2, y + size / 2 + bob);
 
-    // Itens especiais (Item 10)
-    if (type === 'dourado' || type === 'coracao' || type === 'ima' || type === 'escudo') {
+    // Itens especiais (Item 10 & Rodada 3 item raro 50-100 pts)
+    if (type === 'dourado' || type === 'raro' || type === 'coracao' || type === 'ima' || type === 'escudo') {
       const auraColor =
         type === 'dourado' ? 'rgba(250, 204, 21, 0.65)' :
+        type === 'raro' ? 'rgba(45, 212, 191, 0.72)' :
         type === 'coracao' ? 'rgba(244, 63, 94, 0.55)' :
         type === 'ima' ? 'rgba(250, 85, 29, 0.55)' :
         'rgba(56, 189, 248, 0.6)';
 
-      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, size * 0.72);
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, size * 0.75);
       grad.addColorStop(0, auraColor);
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, 0, size * 0.72, 0, Math.PI * 2);
+      ctx.arc(0, 0, size * 0.75, 0, Math.PI * 2);
       ctx.fill();
 
-      const pulse = 1 + Math.sin(animTime * 9) * 0.07;
+      const pulse = 1 + Math.sin(animTime * 9) * 0.08;
       ctx.scale(pulse, pulse);
 
-      if (type === 'dourado') {
+      if (type === 'raro') {
+        // Diamante reciclável raro (50–100 pts!)
+        ctx.fillStyle = '#2DD4BF';
+        ctx.strokeStyle = PALETTE.greenDark;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -size * 0.42);
+        ctx.lineTo(size * 0.34, -size * 0.06);
+        ctx.lineTo(0, size * 0.42);
+        ctx.lineTo(-size * 0.34, -size * 0.06);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFFDE8';
+        ctx.font = '900 11px "Anton", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('RARO', 0, 1);
+      } else if (type === 'dourado') {
         // Estrela dourada reciclável +50
         ctx.fillStyle = PALETTE.gold;
         ctx.strokeStyle = '#92400E';
@@ -457,19 +479,103 @@ window.Sprites = (() => {
   }
 
   /**
-   * Super Chefão do Desperdício com barra de vida que encolhe e 3 expressões de cansaço (Item 5).
+   * Lixeira/contêiner CicloTrash lançada em arco pelo jogador contra o Super Chefão!
    */
-  function drawBoss(ctx, x, y, w, h, animTime, hitFlash, stunned, hpPct = 100) {
+  function drawThrownBin(ctx, x, y, size, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    // Corpo do contêiner verde-escuro com faixa laranja e símbolo reciclável
+    ctx.fillStyle = PALETTE.greenDark;
+    ctx.strokeStyle = PALETTE.cream;
+    ctx.lineWidth = 3;
+    roundRect(ctx, -size * 0.45, -size * 0.42, size * 0.9, size * 0.84, 7);
+    ctx.fill();
+    ctx.stroke();
+    // Tampa laranja
+    ctx.fillStyle = PALETTE.orange;
+    roundRect(ctx, -size * 0.52, -size * 0.54, size * 1.04, size * 0.18, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Símbolo ♻️
+    ctx.fillStyle = PALETTE.lime;
+    ctx.font = `900 ${Math.round(size * 0.46)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('♻', 0, 4);
+    ctx.restore();
+  }
+
+  /**
+   * Super Chefão do Desperdício:
+   * - Barra de HP encolhendo
+   * - Pilha de resíduos encolhe e racha a cada golpe de lixeira
+   * - Na vitória (captureProgress > 0), é capturado dentro de um contêiner e a tampa fecha!
+   */
+  function drawBoss(ctx, x, y, w, h, animTime, hitFlash, stunned, hpPct = 100, captureProgress = 0) {
     ctx.save();
     const tiredLevel = hpPct <= 35 ? 2 : hpPct <= 68 ? 1 : 0;
     const wobble = Math.sin(animTime * (tiredLevel === 2 ? 9 : 5)) * (tiredLevel === 2 ? 7 : 5);
     ctx.translate(x + w / 2, y + h);
 
+    // Animação de vitória: contêiner captura a pilha e a tampa fecha!
+    if (captureProgress > 0) {
+      const p = Math.min(1, captureProgress);
+      const cw = w * 0.96;
+      const ch = h * 0.82;
+      // Sombra
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, -4, cw * 0.54, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Pilha encolhida entrando no contêiner
+      if (p < 0.72) {
+        const shrink = Math.max(0.15, 1 - p * 1.15);
+        ctx.save();
+        ctx.scale(shrink, shrink);
+        ctx.fillStyle = '#332A2E';
+        ctx.beginPath();
+        ctx.arc(0, -ch * 0.65, w * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Corpo do Contêiner CicloTrash
+      ctx.fillStyle = PALETTE.greenDark;
+      ctx.strokeStyle = PALETTE.lime;
+      ctx.lineWidth = 4;
+      roundRect(ctx, -cw / 2, -ch, cw, ch - 4, 12);
+      ctx.fill();
+      ctx.stroke();
+      // Faixa laranja + ♻️
+      ctx.fillStyle = PALETTE.orange;
+      ctx.fillRect(-cw / 2 + 4, -ch * 0.62, cw - 8, 22);
+      ctx.fillStyle = PALETTE.cream;
+      ctx.font = '400 18px "Anton", Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CAPTURADO! ♻️', 0, -ch * 0.62 + 17);
+      // Tampa articulada fechando com impacto!
+      const lidT = Math.min(1, Math.max(0, (p - 0.35) / 0.4));
+      const lidAngle = -1.45 * (1 - lidT);
+      ctx.save();
+      ctx.translate(cw / 2, -ch);
+      ctx.rotate(lidAngle);
+      ctx.fillStyle = PALETTE.orange;
+      ctx.strokeStyle = PALETTE.cream;
+      ctx.lineWidth = 3.5;
+      roundRect(ctx, -cw - 6, -18, cw + 12, 20, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+      return;
+    }
+
     // Barra de vida do Chefão encolhendo acima da cabeça
-    const barW = w * 0.92;
+    const barW = w * 0.94;
     const barH = 14;
     const barY = -h - 28;
-    ctx.fillStyle = 'rgba(28, 38, 26, 0.85)';
+    ctx.fillStyle = 'rgba(28, 38, 26, 0.88)';
     roundRect(ctx, -barW / 2 - 3, barY - 3, barW + 6, barH + 6, 8);
     ctx.fill();
     ctx.fillStyle = '#3F3439';
@@ -482,23 +588,23 @@ window.Sprites = (() => {
       ctx.fill();
     }
     ctx.fillStyle = '#FFFDE8';
-    ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`CHEFÃO ${Math.round(hpPct)}%`, 0, barY - 6);
+    ctx.fillText(`CHEFÃO HP ${Math.round(hpPct)}%`, 0, barY - 6);
 
     if (hitFlash > 0) {
       ctx.filter = 'brightness(1.85)';
     }
 
     // Sombra
+    const pileScale = 0.68 + 0.32 * (Math.max(0, hpPct) / 100);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
-    ctx.ellipse(0, -4, w * 0.52, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -4, w * 0.52 * pileScale, 12, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Corpo (encolhe levemente quando cansado)
-    const bodyScaleY = tiredLevel === 2 ? 0.93 : 1;
-    ctx.scale(1, bodyScaleY);
+    // Pilha encolhe visivelmente a cada golpe!
+    ctx.scale(pileScale, pileScale);
 
     ctx.fillStyle = '#332A2E';
     ctx.strokeStyle = PALETTE.orange;
@@ -520,11 +626,26 @@ window.Sprites = (() => {
     ctx.arc(0, -78 + wobble, 26, 0, Math.PI * 2);
     ctx.fill();
 
+    // Rachaduras na pilha quando já tomou golpes
+    if (hpPct < 90) {
+      ctx.strokeStyle = PALETTE.lime;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-24, -120);
+      ctx.lineTo(-10, -96);
+      ctx.lineTo(-22, -74);
+      if (hpPct < 55) {
+        ctx.moveTo(22, -110);
+        ctx.lineTo(8, -84);
+        ctx.lineTo(24, -56);
+      }
+      ctx.stroke();
+    }
+
     // Rosto + expressões progressivas de cansaço
     ctx.save();
     ctx.translate(-8, -h * 0.58 + wobble);
     if (stunned > 0 || tiredLevel === 2) {
-      // Exausto / atordoado: olhos em espiral/X + gotas de suor + língua para fora
       ctx.strokeStyle = PALETTE.lime;
       ctx.lineWidth = 3.5;
       [-18, 18].forEach((ex) => {
@@ -535,7 +656,6 @@ window.Sprites = (() => {
         ctx.lineTo(ex - 7, 6);
         ctx.stroke();
       });
-      // Boca ofegante com língua
       ctx.fillStyle = '#111';
       ctx.beginPath();
       ctx.ellipse(0, 24, 16, 10, 0, 0, Math.PI * 2);
@@ -555,7 +675,6 @@ window.Sprites = (() => {
       ctx.arc(-20, 0, 4, 0, Math.PI * 2);
       ctx.arc(16, 0, 4, 0, Math.PI * 2);
       ctx.fill();
-      // Pálpebras pesadas no nível 1 (cansando)
       if (tiredLevel === 1) {
         ctx.fillStyle = '#332A2E';
         ctx.fillRect(-30, -12, 24, 9);
@@ -581,7 +700,6 @@ window.Sprites = (() => {
       ctx.stroke();
     }
 
-    // Gotinhas de suor quando HP <= 68%
     if (tiredLevel >= 1) {
       const dropY = ((animTime * 40) % 24) - 24;
       ctx.fillStyle = PALETTE.cyan;
@@ -934,6 +1052,7 @@ window.Sprites = (() => {
     drawCollectible,
     drawObstacle,
     drawBoss,
+    drawThrownBin,
     drawBackground,
   };
 })();

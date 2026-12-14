@@ -223,6 +223,7 @@
     const optsWrap = $('#quiz-options');
     optsWrap.innerHTML = '';
     let answered = false;
+    const quizOpenedAt = performance.now();
 
     const finalizeAnswer = (chosenBtn, isCorrect, timedOut = false) => {
       if (answered) return;
@@ -232,11 +233,19 @@
 
       const correctIdx = indexed.findIndex((o) => o.isCorrect);
       const correctText = correctIdx >= 0 ? indexed[correctIdx].text : '';
+      const elapsedSec = (performance.now() - quizOpenedAt) / 1000;
+      const maxSpeedWindow = isBoss ? 12 : 10;
+      const maxSpeedBonus = isBoss ? 40 : 30;
+      const speedBonus = isCorrect
+        ? Math.max(0, Math.round(((maxSpeedWindow - Math.min(maxSpeedWindow, elapsedSec)) / maxSpeedWindow) * maxSpeedBonus))
+        : 0;
 
       if (isCorrect && chosenBtn) {
         chosenBtn.classList.add('correct');
         window.SoundFX.quizCorrect();
-        const bonusTxt = isBoss ? '+100 pts + Golpe Especial!' : '+50 pts!';
+        const totalPts = (isBoss ? 100 : 50) + speedBonus;
+        const speedTxt = speedBonus > 0 ? ` (+${speedBonus} rapidez!)` : '';
+        const bonusTxt = isBoss ? `+${totalPts} pts${speedTxt} · Lixeira 100%!` : `+${totalPts} pts${speedTxt}`;
         fb.textContent = `✅ Mandou bem! (${bonusTxt}) ${q.feedback}`;
       } else {
         if (chosenBtn) chosenBtn.classList.add('wrong');
@@ -250,7 +259,7 @@
       fb.classList.add('show');
       $('#btn-quiz-next').style.display = 'inline-flex';
 
-      window.GameEngine.applyQuizResult(isCorrect, isBoss);
+      window.GameEngine.applyQuizResult(isCorrect, isBoss, speedBonus);
       window.GameBackend.recordQuizAnswer({
         questionId: q.id,
         correct: isCorrect,
@@ -381,6 +390,9 @@
       bossDefeated: stats.bossDefeated,
       quizCorrect: stats.quizCorrect,
       quizTotal: stats.quizTotal,
+      stars: stats.stars || 0,
+      heartsRemaining: stats.heartsRemaining || 0,
+      totalTimeSec: stats.totalTimeSec || 0,
     });
 
     const data = await window.GameBackend.getRankings();
@@ -392,7 +404,7 @@
     const myBestScore = myPosIdx >= 0 ? data.generalAll[myPosIdx].score : stats.score;
 
     $('#res-title').textContent = stats.bossDefeated
-      ? 'SUPER CHEFÃO DERROTADO!'
+      ? 'SUPER CHEFÃO CAPTURADO!'
       : 'MISSÃO CONCLUÍDA!';
     $('#res-score').textContent = stats.score;
     $('#res-items').textContent = stats.itemsCollected;
@@ -402,11 +414,11 @@
     const goalEl = $('#res-daily-goal');
     if (stats.score >= DAILY_GOAL) {
       goalEl.className = 'daily-goal-banner achieved';
-      goalEl.innerHTML = `🏅 <strong>META DO DIA BATIDA!</strong> Você superou os ${DAILY_GOAL} pontos!`;
+      goalEl.innerHTML = `🏅 <strong>META DO DIA BATIDA!</strong> Você superou os ${DAILY_GOAL} pontos! (${stats.stars || 0}/9 ⭐)`;
     } else {
       const faltaMeta = DAILY_GOAL - stats.score;
       goalEl.className = 'daily-goal-banner';
-      goalEl.innerHTML = `🎯 Meta de hoje: <strong>${DAILY_GOAL} pts</strong> — faltam só <strong>${faltaMeta} pts</strong>!`;
+      goalEl.innerHTML = `🎯 Meta de hoje: <strong>${DAILY_GOAL} pts</strong> — faltam só <strong>${faltaMeta} pts</strong>! (${stats.stars || 0}/9 ⭐)`;
     }
 
     const coletaNum = ((data.totalSessions - 1) % 65) + 1;
@@ -417,7 +429,6 @@
     $('#res-fact-title').textContent = fact.highlight;
     $('#res-fact-text').textContent = fact.text;
 
-    // Fórmula exata (Item 6): diferença exata + 1 para superar o da frente no ranking geral!
     const nudge = $('#res-nudge');
     if (myPosIdx > 0) {
       const above = data.generalAll[myPosIdx - 1];
@@ -431,7 +442,6 @@
       nudge.style.display = 'none';
     }
 
-    // Item 9: "faltam X pts para o 1º da sua área"
     const areaNudge = $('#res-area-nudge');
     const sameArea = data.generalAll.filter(
       (p) => p.area.trim().toLowerCase() === currentPlayer.area.trim().toLowerCase()
@@ -465,9 +475,18 @@
 
     const myKey = currentPlayer ? window.GameBackend.makePlayerKey(currentPlayer.name, currentPlayer.area) : null;
 
+    const formatMeta = (p) => {
+      const parts = [escapeHtml(p.area)];
+      if (p.stars > 0) parts.push(`⭐ ${p.stars}/9`);
+      if (p.quiz_total > 0) parts.push(`Quiz ${p.quiz_correct}/${p.quiz_total}`);
+      if (p.total_time_sec > 0) parts.push(`⏱️ ${p.total_time_sec}s`);
+      return parts.join(' · ');
+    };
+
     if (tab === 'general') {
       ruleNote.style.display = 'block';
-      ruleNote.textContent = 'Vale sempre a maior pontuação de cada participante (nome + área). Rejogue para subir!';
+      ruleNote.textContent =
+        'Vale a maior pontuação por pessoa (nome + área). Desempate: Pontos → Corações/Estrelas → Acertos no Quiz → Menor tempo total.';
 
       if (data.generalTop10.length === 0) {
         list.innerHTML = '<p style="text-align:center;color:#546651;font-weight:700;">Nenhuma partida registrada ainda. Seja o primeiro!</p>';
@@ -485,7 +504,7 @@
               <img class="rank-avatar" src="${window.Sprites.getHeroAvatar(p.hero)}" alt="${p.hero}" style="object-fit:contain;background:#FFF;" />
               <div class="rank-info">
                 <div class="rank-name">${escapeHtml(p.player_name)}${isMe ? '<span class="you-pill">VOCÊ</span>' : ''}</div>
-                <div class="rank-area">${escapeHtml(p.area)}</div>
+                <div class="rank-area">${formatMeta(p)}</div>
               </div>
               <div class="rank-score">${p.score}</div>
             </div>
@@ -506,7 +525,7 @@
               <img class="rank-avatar" src="${window.Sprites.getHeroAvatar(me.hero)}" alt="${me.hero}" style="object-fit:contain;background:#FFF;" />
               <div class="rank-info">
                 <div class="rank-name">${escapeHtml(me.player_name)}<span class="you-pill">VOCÊ</span></div>
-                <div class="rank-area">${escapeHtml(me.area)}</div>
+                <div class="rank-area">${formatMeta(me)}</div>
               </div>
               <div class="rank-score">${me.score}</div>
             </div>
@@ -707,8 +726,16 @@
     btnJump.addEventListener('mouseup', () => window.GameEngine.triggerJumpEnd());
 
     const btnDuck = $('#btn-touch-duck');
-    btnDuck.addEventListener('touchstart', (e) => { e.preventDefault(); window.GameEngine.triggerDuck(); }, { passive: false });
-    btnDuck.addEventListener('mousedown', () => window.GameEngine.triggerDuck());
+    btnDuck.addEventListener('touchstart', (e) => { e.preventDefault(); window.GameEngine.triggerDuckStart(); }, { passive: false });
+    btnDuck.addEventListener('touchend', () => window.GameEngine.triggerDuckEnd());
+    btnDuck.addEventListener('touchcancel', () => window.GameEngine.triggerDuckEnd());
+    btnDuck.addEventListener('mousedown', () => window.GameEngine.triggerDuckStart());
+    btnDuck.addEventListener('mouseup', () => window.GameEngine.triggerDuckEnd());
+    btnDuck.addEventListener('mouseleave', () => window.GameEngine.triggerDuckEnd());
+
+    const btnThrow = $('#btn-throw-bin');
+    btnThrow.addEventListener('touchstart', (e) => { e.preventDefault(); window.GameEngine.triggerThrowBin(); }, { passive: false });
+    btnThrow.addEventListener('click', () => window.GameEngine.triggerThrowBin());
 
     $('#btn-pc-to-quiz').addEventListener('click', () => {
       window.SoundFX.click();
@@ -863,16 +890,35 @@
         $('#hud-score').textContent = `${hud.score} PTS`;
 
         const buffs = [];
-        if (hud.combo) buffs.push('🔥2X');
+        if (hud.comboMult >= 4) buffs.push('💥4X');
+        else if (hud.comboMult === 3) buffs.push('⚡3X');
+        else if (hud.comboMult === 2) buffs.push('🔥2X');
         if (hud.magnetSec > 0) buffs.push(`🧲${hud.magnetSec}s`);
         if (hud.shield) buffs.push('🛡️');
         $('#hud-buffs').textContent = buffs.join(' ');
 
         $('#btn-skip-tut').style.display = hud.mode === 'tutorial' ? 'inline-block' : 'none';
 
+        // Botão grande LANÇAR LIXEIRA visível no Chefão com carga em tempo real!
+        const btnThrow = $('#btn-throw-bin');
+        if (hud.mode === 'boss') {
+          btnThrow.style.display = 'flex';
+          const ready = hud.bossCharge >= 34;
+          btnThrow.classList.toggle('ready', ready);
+          $('#throw-charge-txt').textContent =
+            hud.bossCharge >= 100
+              ? 'CARGA 100% — PRONTO!'
+              : ready
+              ? `CARGA ${hud.bossCharge}% — TOQUE PARA LANÇAR!`
+              : `CARGA ${hud.bossCharge}% (COLETE RECICLÁVEIS)`;
+        } else {
+          btnThrow.style.display = 'none';
+          btnThrow.classList.remove('ready');
+        }
+
         $('#hud-phase').textContent =
-          hud.mode === 'boss'
-            ? `CHEFÃO HP ${hud.bossHp}%`
+          hud.mode === 'boss' || hud.mode === 'boss_capture'
+            ? `CHEFÃO HP ${hud.bossHp}% · ${hud.timeLeft}s`
             : `${hud.label} · ${hud.timeLeft}s`;
         $('#hud-bar-fill').style.width = `${Math.round(hud.progress * 100)}%`;
       },

@@ -100,6 +100,26 @@ window.SoundFX = (() => {
       tone(440, 0.09, 'square', 0.14, 0, 740);
       tone(660, 0.14, 'triangle', 0.18, 0.06, 980);
     },
+    throwBin() {
+      // Som de lançamento em arco da lixeira
+      tone(280, 0.18, 'triangle', 0.18, 0, 620);
+      tone(420, 0.14, 'sine', 0.12, 0.06, 760);
+    },
+    lidSlam() {
+      // Som marcante da tampa do contêiner fechando + trava!
+      tone(140, 0.16, 'sawtooth', 0.24, 0, 58);
+      tone(95, 0.22, 'square', 0.2, 0.04, 48);
+      tone(880, 0.09, 'triangle', 0.18, 0.16, 1320);
+    },
+    rareItem() {
+      tone(880, 0.09, 'triangle', 0.2, 0);
+      tone(1174, 0.1, 'triangle', 0.2, 0.07);
+      tone(1568, 0.22, 'triangle', 0.22, 0.14);
+    },
+    comboUp() {
+      tone(659, 0.08, 'square', 0.1, 0);
+      tone(988, 0.14, 'triangle', 0.18, 0.06);
+    },
     specialAttack() {
       tone(330, 0.12, 'sawtooth', 0.18, 0, 880);
       tone(523, 0.16, 'triangle', 0.22, 0.1, 1046);

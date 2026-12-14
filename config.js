@@ -75,7 +75,7 @@ window.GAME_CONFIG = {
   ],
 
   // =========================================================================
-  // FASES DO JOGO (3 fases curtas e acessíveis + Super Chefão)
+  // FASES DO JOGO (3 fases de 42-50s com trechos temáticos + Super Chefão)
   // =========================================================================
   phases: [
     {
@@ -83,9 +83,10 @@ window.GAME_CONFIG = {
       name: 'Fase 1: A Sede',
       location: 'Av. dos Alpes · Goiânia',
       theme: 'Separação na fonte e acondicionamento',
-      durationSec: 24,
+      durationSec: 42,
       speed: 235,
       bgType: 'sede',
+      subZones: ['Fachada da Sede', 'Calçada Permeável', 'Estação de Recicláveis'],
       fixedQuestionId: 1,
     },
     {
@@ -93,9 +94,10 @@ window.GAME_CONFIG = {
       name: 'Fase 2: O Caminho da Coleta',
       location: 'Trajeto quinzenal até o galpão',
       theme: 'Logística quinzenal — 65 coletas em 3 anos',
-      durationSec: 26,
-      speed: 260,
+      durationSec: 46,
+      speed: 255,
       bgType: 'caminho',
+      subZones: ['Av. dos Alpes', 'Corredor de Ipês', 'Chegada à Cooperativa'],
       fixedQuestionId: 2,
     },
     {
@@ -103,17 +105,18 @@ window.GAME_CONFIG = {
       name: 'Fase 3: O Galpão Beija-Flor',
       location: 'Cooperativa Beija-Flor',
       theme: 'Triagem e geração de renda',
-      durationSec: 28,
-      speed: 280,
+      durationSec: 50,
+      speed: 270,
       bgType: 'galpao',
+      subZones: ['Recepção & Pesagem', 'Mesa de Triagem', 'Fardos & Beija-Flor'],
       fixedQuestionId: 3,
     },
   ],
 
   boss: {
     name: 'Super Chefão do Desperdício',
-    subtitle: 'Desafio Bônus Final',
-    durationSec: 28,
+    subtitle: 'Colete recicláveis e lance a lixeira!',
+    durationSec: 42,
     fixedQuestionId: 16,
   },
 
@@ -315,8 +318,8 @@ window.GAME_CONFIG = {
     },
   ],
 
-  // Teto de pontos coletáveis por fase (anti-farm)
-  maxPhaseScore: 300,
+  // Teto de pontos coletáveis por fase (anti-farm ajustado para fases de 42-50s com combo 2x-4x)
+  maxPhaseScore: 650,
 
   // =========================================================================
   // BACKEND SUPABASE (Ranking online compartilhado)

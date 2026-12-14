@@ -722,6 +722,49 @@ h1, h2, h3, .display {
   border-radius: 999px;
 }
 
+.btn-throw-bin {
+  width: 100%;
+  margin-top: 8px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 3px solid var(--cream);
+  background: #475569;
+  color: var(--cream);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.btn-throw-bin.ready {
+  background: linear-gradient(90deg, var(--orange), #EAB308);
+  border-color: var(--lime);
+  box-shadow: 0 0 18px rgba(200, 206, 74, 0.55);
+  animation: pulseThrow 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes pulseThrow {
+  from { transform: scale(1); }
+  to { transform: scale(1.02); }
+}
+
+.throw-label {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.throw-sub {
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 /* Celular em pé (retrato, ex: 390x844): canvas ocupa ~78% da altura da tela! */
 @media (max-width: 720px) and (orientation: portrait), (max-width: 520px) {
   .app-shell:has(#screen-game.active) {

@@ -125,18 +125,19 @@
         </div>
       </div>
 
-      <!-- Telinha "Como pontua" (Item 8) -->
+      <!-- Telinha "Como pontua" (Item 8 + Rodada 3) -->
       <div class="scoring-card">
         <strong>📊 COMO PONTUA</strong>
         <ul>
-          <li>Reciclável: <strong>+10 pts</strong> (5 seguidos = <strong>COMBO 2×</strong>!) · Item Dourado: <strong>+50 pts</strong></li>
-          <li>Quiz certo: <strong>+50 pts</strong> · Relâmpago do Chefão: <strong>+100 pts</strong> · Vencer Chefão: <strong>+250 pts</strong></li>
-          <li>Corações renovam a cada fase · Perder os 3 corações zera <strong>apenas</strong> os pontos da fase atual</li>
+          <li>Reciclável: <strong>+10 pts</strong> · Combo progressivo: <strong>2× → 3× → 4×</strong>! · Raro/Dourado: <strong>+50 a +100 pts</strong></li>
+          <li>Quiz rápido vale mais: <strong>+50 pts + bônus de velocidade</strong> (Chefão: <strong>+100 + bônus</strong>)</li>
+          <li>Super Chefão: colete para carregar a lixeira e clique em <strong>LANÇAR</strong> (+250 + bônus de tempo!)</li>
+          <li>Corações renovam a cada fase (viram ⭐ no ranking) · Morrer zera <strong>apenas</strong> a fase atual</li>
         </ul>
       </div>
 
       <div class="keyboard-hint" style="margin-top:10px;">
-        ⌨️ <strong>No computador:</strong> use <strong>Espaço</strong> ou seta <strong>↑</strong> para pular e seta <strong>↓</strong> para abaixar.
+        ⌨️ <strong>No computador:</strong> <strong>Espaço/↑</strong> pular · <strong>↓</strong> segurar para abaixar · <strong>Enter/F</strong> lançar lixeira no Chefão.
       </div>
 
       <button id="btn-start-game" class="btn btn-primary" style="margin-top:14px;">COMEÇAR! 🚀</button>
@@ -166,10 +167,16 @@
         <canvas id="game-canvas"></canvas>
       </div>
 
+      <!-- Botão grande LANÇAR LIXEIRA (visível no Super Chefão) -->
+      <button id="btn-throw-bin" class="btn-throw-bin" style="display:none;">
+        <span class="throw-label">🗑️ LANÇAR LIXEIRA!</span>
+        <span id="throw-charge-txt" class="throw-sub">CARGA: 0% (COLETE RECICLÁVEIS)</span>
+      </button>
+
       <div class="touch-controls">
         <button id="btn-touch-duck" class="touch-btn">
           <span class="touch-main">⬇ ABAIXAR</span>
-          <span class="touch-sub">DESLIZE OU TOQUE</span>
+          <span class="touch-sub">SEGURE OU DESLIZE</span>
         </button>
         <button id="btn-touch-jump" class="touch-btn jump">
           <span class="touch-main">⬆ PULAR</span>

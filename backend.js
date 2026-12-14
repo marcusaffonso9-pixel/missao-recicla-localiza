@@ -86,9 +86,21 @@ window.GameBackend = (() => {
     localStorage.setItem(LS_QUIZ, JSON.stringify(list));
   }
 
-  // Salvar sessão completa
-  async function recordSession({ playerName, area, hero, score, itemsCollected, bossDefeated, quizCorrect, quizTotal }) {
-    const row = {
+  // Salvar sessão completa (com campos de desempate: estrelas, corações restantes e tempo total)
+  async function recordSession({
+    playerName,
+    area,
+    hero,
+    score,
+    itemsCollected,
+    bossDefeated,
+    quizCorrect,
+    quizTotal,
+    stars = 0,
+    heartsRemaining = 0,
+    totalTimeSec = 0,
+  }) {
+    const baseRow = {
       player_name: playerName.trim(),
       player_key: makePlayerKey(playerName, area),
       area: area.trim(),
@@ -101,23 +113,40 @@ window.GameBackend = (() => {
       created_at: new Date().toISOString(),
     };
 
+    const fullRow = {
+      ...baseRow,
+      stars: Math.round(stars || 0),
+      hearts_remaining: Math.round(heartsRemaining || 0),
+      total_time_sec: Math.round(totalTimeSec || 0),
+    };
+
     if (isOnline()) {
       try {
         await sbFetch('game_sessions', {
           method: 'POST',
-          body: JSON.stringify(row),
+          body: JSON.stringify(fullRow),
           headers: { Prefer: 'return=minimal' },
         });
-        return row;
+        return fullRow;
       } catch (err) {
-        console.warn('Falha ao enviar sessão ao Supabase, salvando local:', err);
+        // Fallback gracioso caso o banco Supabase ainda não tenha as 3 colunas extras
+        try {
+          await sbFetch('game_sessions', {
+            method: 'POST',
+            body: JSON.stringify(baseRow),
+            headers: { Prefer: 'return=minimal' },
+          });
+          return fullRow;
+        } catch (err2) {
+          console.warn('Falha ao enviar sessão ao Supabase, salvando local:', err2);
+        }
       }
     }
 
     const list = JSON.parse(localStorage.getItem(LS_SESSIONS) || '[]');
-    list.push(row);
+    list.push(fullRow);
     localStorage.setItem(LS_SESSIONS, JSON.stringify(list));
-    return row;
+    return fullRow;
   }
 
   async function fetchAllSessions() {
@@ -143,6 +172,26 @@ window.GameBackend = (() => {
   }
 
   /**
+   * Comparador oficial de desempate (Frente 4):
+   * 1) Maior pontuação
+   * 2) Mais corações restantes / estrelas
+   * 3) Mais acertos no quiz
+   * 4) Menor tempo total (quando > 0)
+   * 5) Quem atingiu primeiro
+   */
+  function compareSessions(a, b) {
+    if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+    const ha = (a.hearts_remaining ?? a.stars ?? 0);
+    const hb = (b.hearts_remaining ?? b.stars ?? 0);
+    if (hb !== ha) return hb - ha;
+    if ((b.quiz_correct || 0) !== (a.quiz_correct || 0)) return (b.quiz_correct || 0) - (a.quiz_correct || 0);
+    const ta = a.total_time_sec > 0 ? a.total_time_sec : 99999;
+    const tb = b.total_time_sec > 0 ? b.total_time_sec : 99999;
+    if (ta !== tb) return ta - tb;
+    return a.created_at > b.created_at ? 1 : -1;
+  }
+
+  /**
    * Calcula Ranking Geral (melhor pontuação por pessoa: nome + área)
    * e Ranking por Área (média das melhores pontuações + melhor da área).
    */
@@ -153,14 +202,12 @@ window.GameBackend = (() => {
     for (const s of sessions) {
       const key = s.player_key || makePlayerKey(s.player_name, s.area);
       const prev = bestByPlayer.get(key);
-      if (!prev || s.score > prev.score || (s.score === prev.score && s.created_at < prev.created_at)) {
+      if (!prev || compareSessions(s, prev) < 0) {
         bestByPlayer.set(key, s);
       }
     }
 
-    const generalAll = Array.from(bestByPlayer.values()).sort(
-      (a, b) => b.score - a.score || (a.created_at > b.created_at ? 1 : -1)
-    );
+    const generalAll = Array.from(bestByPlayer.values()).sort(compareSessions);
 
     const byAreaMap = new Map();
     for (const p of generalAll) {
