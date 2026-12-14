@@ -647,36 +647,123 @@ h1, h2, h3, .display {
   vertical-align: middle;
 }
 
-/* Celular em pé (retrato): área de jogo ocupa muito mais altura da tela! */
-@media (max-width: 700px) and (orientation: portrait) {
+.top-right-sound {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: #FFFFFF;
+  border: 2px solid var(--green-dark);
+  border-radius: 999px;
+  width: 40px;
+  height: 40px;
+  font-size: 1.15rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.daily-goal-banner {
+  background: #FEF9C3;
+  border: 2px solid var(--orange);
+  border-radius: 12px;
+  padding: 8px 12px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  margin: 4px 0 10px;
+}
+
+.daily-goal-banner.achieved {
+  background: #DCFCE7;
+  border-color: #16A34A;
+  color: #14532D;
+}
+
+.scoring-card {
+  background: #FFFFFF;
+  border: 2px solid var(--green-dark);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+
+.scoring-card strong {
+  color: var(--green-dark);
+}
+
+.scoring-card ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  line-height: 1.45;
+}
+
+.hud-buffs {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--indigo);
+}
+
+.area-bar-wrap {
+  width: 100%;
+  height: 8px;
+  background: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.area-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--lime), var(--orange));
+  border-radius: 999px;
+}
+
+/* Celular em pé (retrato, ex: 390x844): canvas ocupa ~78% da altura da tela! */
+@media (max-width: 720px) and (orientation: portrait), (max-width: 520px) {
   .app-shell:has(#screen-game.active) {
     padding: 0;
     justify-content: stretch;
+    height: 100dvh;
+    overflow: hidden;
   }
 
   #screen-game.active {
     display: flex;
     flex-direction: column;
-    min-height: 100dvh;
+    height: 100dvh;
+    max-height: 100dvh;
     max-width: 100%;
     border-radius: 0;
-    border-left: 0;
-    border-right: 0;
-    padding: 8px 8px 12px;
+    border: 0;
+    padding: 6px 6px 10px;
+    overflow: hidden;
+  }
+
+  #screen-game .game-hud {
+    padding: 6px 8px;
+    margin-bottom: 6px;
+    gap: 5px;
+    flex-shrink: 0;
   }
 
   #screen-game .canvas-wrap {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
     aspect-ratio: auto;
-    min-height: 58dvh;
   }
 
   #screen-game .touch-controls {
-    margin-top: 10px;
+    margin-top: 8px;
+    flex-shrink: 0;
   }
 
   #screen-game .touch-btn {
-    padding: 15px 8px;
+    padding: 12px 8px;
   }
 }
 

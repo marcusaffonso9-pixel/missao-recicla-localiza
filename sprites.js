@@ -1,6 +1,6 @@
 /**
- * Arte própria (Canvas 2D) na paleta CicloTrash / Rastilho.
- * Zero personagens ou sprites de terceiros. Zero menção/item de pneu.
+ * Arte própria + frames transparentes oficiais (512->256, âncora na base 0.5, 0.97).
+ * Paleta CicloTrash / Rastilho. Zero pneu no jogo. Acessível para daltonismo (formas distintas).
  */
 window.Sprites = (() => {
   const PALETTE = {
@@ -11,10 +11,9 @@ window.Sprites = (() => {
     lime: '#C8CE4A',
     indigo: '#1B198C',
     cream: '#FFFDE8',
-    skin1: '#E5A97C',
-    skin2: '#C68456',
-    hairDark: '#2A1D17',
-    danger: '#E53935',
+    danger: '#DC2626',
+    gold: '#FACC15',
+    cyan: '#38BDF8',
     white: '#FFFFFF',
   };
 
@@ -24,10 +23,7 @@ window.Sprites = (() => {
     ctx.closePath();
   }
 
-  /**
-   * Pré-carrega os sprites oficiais (PNG transparente) de Zé Coleta e Maria Latinha
-   * em múltiplos movimentos: parado, corrida (3 quadros), pulo/comemoração e andando agachado (4 quadros).
-   */
+  // Pré-carrega os 20 frames transparentes oficiais alinhados pela base (pés em y = 0.97)
   const HERO_POSES = [
     'idle', 'run1', 'run2', 'run3', 'jump', 'duck',
     'duckwalk1', 'duckwalk2', 'duckwalk3', 'duckwalk4',
@@ -43,20 +39,21 @@ window.Sprites = (() => {
   });
 
   /**
-   * Desenha Zé Coleta ou Maria Latinha usando os sprites ilustrados em múltiplos movimentos.
+   * Desenha Zé Coleta ou Maria Latinha com os 20 frames transparentes alinhados pela base,
+   * sombra elíptica dinâmica no chão, aura de combo/escudo/ímã e estrelinhas ao bater.
    */
-  function drawHero(ctx, heroId, x, y, w, h, state) {
+  function drawHero(ctx, heroId, x, y, w, h, groundY, state) {
     const {
       animTime = 0,
       isJumping = false,
       isDucking = false,
       hurtBlink = false,
       celebrating = false,
+      comboActive = false,
+      shieldActive = false,
+      magnetActive = false,
+      dizzyTimer = 0,
     } = state || {};
-
-    if (hurtBlink && Math.floor(animTime * 16) % 2 === 0) {
-      ctx.globalAlpha = 0.42;
-    }
 
     const bank = heroImages[heroId] || heroImages.ze_coleta;
     let poseKey = 'run1';
@@ -64,165 +61,287 @@ window.Sprites = (() => {
       poseKey = 'jump';
     } else if (isDucking) {
       const duckFrames = ['duckwalk1', 'duckwalk2', 'duckwalk3', 'duckwalk4'];
-      poseKey = duckFrames[Math.floor(animTime * 11) % duckFrames.length];
+      poseKey = duckFrames[Math.floor(animTime * 8.5) % duckFrames.length];
     } else {
       const runFrames = ['run1', 'run2', 'run3', 'run2'];
-      poseKey = runFrames[Math.floor(animTime * 12) % runFrames.length];
+      poseKey = runFrames[Math.floor(animTime * 10) % runFrames.length];
     }
 
     const img = bank[poseKey];
     const ready = img && img.complete && img.naturalWidth > 0;
+    const centerX = x + w / 2;
+    const feetY = y + h;
+    const jumpHeight = Math.max(0, groundY - feetY);
+
+    // 1. Sombra elíptica sempre no chão — encolhe conforme o pulo sobe (Item 12)
+    ctx.save();
+    const shadowScale = Math.max(0.35, 1 - jumpHeight / 260);
+    ctx.fillStyle = `rgba(28, 38, 26, ${0.32 * shadowScale})`;
+    ctx.beginPath();
+    ctx.ellipse(centerX, groundY - 2, w * 0.56 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (hurtBlink && Math.floor(animTime * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
 
     ctx.save();
-    ctx.translate(x + w / 2, y + h);
+    ctx.translate(centerX, feetY);
 
-    // Sombra dinâmica no chão
-    if (!isJumping) {
-      ctx.fillStyle = 'rgba(28, 38, 26, 0.28)';
+    // Aura de ímã (anéis pulsantes)
+    if (magnetActive) {
+      ctx.save();
+      const mr = 46 + Math.sin(animTime * 12) * 8;
+      ctx.strokeStyle = 'rgba(250, 85, 29, 0.7)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      ctx.ellipse(0, -2, isDucking ? w * 0.62 : w * 0.52, 7, 0, 0, Math.PI * 2);
+      ctx.arc(0, -h * 0.5, mr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Aura de combo 2x
+    if (comboActive && !celebrating) {
+      const grad = ctx.createRadialGradient(0, -h * 0.5, 8, 0, -h * 0.5, h * 0.72);
+      grad.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+      grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.5, h * 0.72, 0, Math.PI * 2);
       ctx.fill();
     }
 
     if (ready) {
+      // TODOS os frames são 256x256 ancorados pela base (0.5, 0.97) — mesmo tamanho quadrado!
       const celebrateHop = celebrating ? Math.abs(Math.sin(animTime * 10)) * 22 : 0;
-      const runBob = !isJumping && !isDucking && !celebrating ? Math.abs(Math.sin(animTime * 12)) * 3.5 : 0;
-      const drawH = isDucking ? h * 0.86 : celebrating ? h * 1.18 : h * 1.12;
-      const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-
-      ctx.drawImage(img, -drawW / 2, -drawH - celebrateHop - runBob + 4, drawW, drawH);
-
-      // Brilho de comemoração ao redor do herói quando vence a fase
-      if (celebrating) {
-        ctx.strokeStyle = PALETTE.lime;
-        ctx.lineWidth = 3;
-        const r = 48 + Math.sin(animTime * 14) * 6;
-        ctx.globalAlpha = 0.55;
-        ctx.beginPath();
-        ctx.arc(0, -drawH / 2 - celebrateHop, r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      const drawSize = h * 1.28;
+      ctx.drawImage(img, -drawSize * 0.5, -drawSize * 0.97 - celebrateHop, drawSize, drawSize);
     } else {
-      // Fallback rápido enquanto a imagem carrega
       ctx.fillStyle = PALETTE.orange;
-      roundRect(ctx, -20, -h, 40, h, 10);
+      roundRect(ctx, -22, -h, 44, h, 10);
       ctx.fill();
+    }
+
+    // Escudo anti-rejeito (bolha protetora translúcida)
+    if (shieldActive) {
+      ctx.save();
+      ctx.strokeStyle = PALETTE.cyan;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.52, h * 0.64, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Expressões vivas acima da cabeça (Item 12)
+    if (dizzyTimer > 0) {
+      // Estrelinhas girando ao bater
+      for (let i = 0; i < 3; i++) {
+        const ang = animTime * 8 + (i * Math.PI * 2) / 3;
+        const sx = Math.cos(ang) * 22;
+        const sy = -h - 14 + Math.sin(ang) * 7;
+        ctx.fillStyle = PALETTE.gold;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (comboActive && !celebrating) {
+      // Símbolo feliz de combo 2x
+      ctx.font = '900 18px "Anton", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PALETTE.gold;
+      ctx.strokeStyle = PALETTE.greenDark;
+      ctx.lineWidth = 3;
+      const fy = -h - 16 + Math.sin(animTime * 9) * 3;
+      ctx.strokeText('★ 2X ★', 0, fy);
+      ctx.fillText('★ 2X ★', 0, fy);
     }
 
     ctx.restore();
     ctx.globalAlpha = 1;
   }
 
-  /**
-   * Retorna o caminho do avatar oficial do herói para seleção, perfil e ranking.
-   */
   function getHeroAvatar(heroId) {
     const id = heroId === 'maria_latinha' ? 'maria_latinha' : 'ze_coleta';
     return `assets/heroes/${id}_jump.png`;
   }
 
   /**
-   * Desenha itens recicláveis (+10 pts): papel, pet, plastico, vidro, latinha.
+   * Desenha recicláveis (+10) e itens especiais (dourado, coracao, ima, escudo).
+   * SEM moldura branca retangular — apenas brilho suave + forma arredondada amigável (acessível!).
    */
   function drawCollectible(ctx, type, x, y, size, animTime) {
-    const bob = Math.sin(animTime * 5 + x * 0.05) * 4;
+    const bob = Math.sin(animTime * 5.2 + x * 0.04) * 4.5;
     ctx.save();
     ctx.translate(x + size / 2, y + size / 2 + bob);
 
-    // Aura luminosa lima
-    const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, size * 0.72);
-    grad.addColorStop(0, 'rgba(200, 206, 74, 0.65)');
+    // Itens especiais (Item 10)
+    if (type === 'dourado' || type === 'coracao' || type === 'ima' || type === 'escudo') {
+      const auraColor =
+        type === 'dourado' ? 'rgba(250, 204, 21, 0.65)' :
+        type === 'coracao' ? 'rgba(244, 63, 94, 0.55)' :
+        type === 'ima' ? 'rgba(250, 85, 29, 0.55)' :
+        'rgba(56, 189, 248, 0.6)';
+
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, size * 0.72);
+      grad.addColorStop(0, auraColor);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+
+      const pulse = 1 + Math.sin(animTime * 9) * 0.07;
+      ctx.scale(pulse, pulse);
+
+      if (type === 'dourado') {
+        // Estrela dourada reciclável +50
+        ctx.fillStyle = PALETTE.gold;
+        ctx.strokeStyle = '#92400E';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? size * 0.42 : size * 0.2;
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#78350F';
+        ctx.font = '900 13px "Anton", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('+50', 0, 2);
+      } else if (type === 'coracao') {
+        ctx.fillStyle = '#EF4444';
+        ctx.strokeStyle = '#FFFDE8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 12);
+        ctx.bezierCurveTo(-18, -2, -16, -18, 0, -6);
+        ctx.bezierCurveTo(16, -18, 18, -2, 0, 12);
+        ctx.fill();
+        ctx.stroke();
+      } else if (type === 'ima') {
+        ctx.strokeStyle = PALETTE.orange;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(0, -2, 12, Math.PI, 0, false);
+        ctx.lineTo(12, 12);
+        ctx.moveTo(-12, -2);
+        ctx.lineTo(-12, 12);
+        ctx.stroke();
+        ctx.fillStyle = '#E2E8F0';
+        ctx.fillRect(-16, 8, 8, 6);
+        ctx.fillRect(8, 8, 8, 6);
+      } else {
+        // Escudo
+        ctx.fillStyle = PALETTE.cyan;
+        ctx.strokeStyle = PALETTE.indigo;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(15, -10);
+        ctx.lineTo(13, 5);
+        ctx.quadraticCurveTo(0, 18, 0, 18);
+        ctx.quadraticCurveTo(0, 18, -13, 5);
+        ctx.lineTo(-15, -10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+      return;
+    }
+
+    // Aura suave verde-lima (sem círculo branco sólido!)
+    const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, size * 0.65);
+    grad.addColorStop(0, 'rgba(200, 206, 74, 0.72)');
     grad.addColorStop(1, 'rgba(200, 206, 74, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(0, 0, size * 0.72, 0, Math.PI * 2);
+    ctx.arc(0, 0, size * 0.65, 0, Math.PI * 2);
     ctx.fill();
 
-    // Base circular creme com contorno verde-escuro
-    ctx.fillStyle = PALETTE.cream;
-    ctx.strokeStyle = PALETTE.greenDark;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, size * 0.44, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    const s = size / 48;
+    ctx.scale(s, s);
 
     if (type === 'papel') {
-      // Caixa de papelão / pilha de papel
       ctx.fillStyle = '#D7A86E';
-      ctx.strokeStyle = '#6E4720';
-      ctx.lineWidth = 2;
-      roundRect(ctx, -11, -9, 22, 18, 3);
+      ctx.strokeStyle = '#5C3A18';
+      ctx.lineWidth = 2.4;
+      roundRect(ctx, -14, -11, 28, 22, 4);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#F3D6A4';
-      ctx.fillRect(-11, -3, 22, 4);
+      ctx.fillRect(-14, -3, 28, 5);
       ctx.fillStyle = '#2563EB';
-      ctx.fillRect(-4, -9, 8, 6);
+      ctx.fillRect(-5, -11, 10, 8);
     } else if (type === 'pet') {
-      // Garrafa PET azul translúcida
       ctx.fillStyle = '#38BDF8';
-      ctx.strokeStyle = '#0369A1';
-      ctx.lineWidth = 2;
-      roundRect(ctx, -7, -6, 14, 19, 5);
+      ctx.strokeStyle = '#075985';
+      ctx.lineWidth = 2.4;
+      roundRect(ctx, -9, -7, 18, 23, 6);
       ctx.fill();
       ctx.stroke();
-      // Gargalo e tampa
       ctx.fillStyle = '#0284C7';
-      ctx.fillRect(-4, -12, 8, 6);
+      ctx.fillRect(-5, -14, 10, 7);
       ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(-4.5, -14, 9, 4);
-      // Rótulo
+      ctx.fillRect(-5.5, -17, 11, 5);
       ctx.fillStyle = PALETTE.cream;
-      ctx.fillRect(-6, 0, 12, 6);
+      ctx.fillRect(-8, 1, 16, 7);
     } else if (type === 'plastico') {
-      // Embalagem plástica limpa
       ctx.fillStyle = PALETTE.orange;
       ctx.strokeStyle = PALETTE.greenDark;
-      ctx.lineWidth = 2;
-      roundRect(ctx, -9, -7, 18, 18, 5);
+      ctx.lineWidth = 2.4;
+      roundRect(ctx, -11, -8, 22, 22, 6);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = PALETTE.lime;
-      ctx.fillRect(-5, -12, 10, 5);
+      ctx.fillRect(-6, -14, 12, 6);
       ctx.fillStyle = PALETTE.cream;
-      ctx.fillRect(-6, -1, 12, 5);
+      ctx.fillRect(-8, 0, 16, 6);
     } else if (type === 'vidro') {
-      // Garrafa de vidro verde
       ctx.fillStyle = '#2E7D32';
-      ctx.strokeStyle = '#1B4332';
-      ctx.lineWidth = 2;
-      roundRect(ctx, -7, -3, 14, 16, 4);
+      ctx.strokeStyle = '#14331A';
+      ctx.lineWidth = 2.4;
+      roundRect(ctx, -9, -3, 18, 20, 5);
       ctx.fill();
       ctx.stroke();
-      ctx.fillRect(-3.5, -13, 7, 11);
-      // Brilho
+      ctx.fillRect(-4.5, -16, 9, 13);
       ctx.strokeStyle = '#A7F3D0';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(-3, 0);
-      ctx.lineTo(-3, 9);
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(-4, 12);
       ctx.stroke();
     } else {
-      // Latinha de alumínio
       ctx.fillStyle = '#E2E8F0';
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 2;
-      roundRect(ctx, -8, -11, 16, 22, 4);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.4;
+      roundRect(ctx, -10, -13, 20, 26, 5);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = PALETTE.indigo;
-      ctx.fillRect(-8, -4, 16, 8);
+      ctx.fillRect(-10, -5, 20, 10);
       ctx.fillStyle = PALETTE.lime;
-      ctx.fillRect(-5, -1, 10, 2.5);
+      ctx.fillRect(-6, -1.5, 12, 3);
     }
 
     ctx.restore();
   }
 
   /**
-   * Desenha itens NÃO recicláveis / obstáculos (-1 vida):
-   * comida, guardanapo, isopor, pilha, rejeito. (Zero pneu!)
+   * Desenha itens NÃO recicláveis (-1 vida): forma pontiaguda de perigo (octógono/losango
+   * com borda de alerta) para distinguir imediatamente mesmo para pessoas com daltonismo (Item 14).
+   * Zero pneu!
    */
   function drawObstacle(ctx, type, x, y, size, animTime) {
     const pulse = 1 + Math.sin(animTime * 8) * 0.04;
@@ -230,23 +349,26 @@ window.Sprites = (() => {
     ctx.translate(x + size / 2, y + size / 2);
     ctx.scale(pulse, pulse);
 
-    // Halos de alerta sutil
-    ctx.fillStyle = 'rgba(229, 57, 53, 0.22)';
-    ctx.beginPath();
-    ctx.arc(0, 0, size * 0.56, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Base escura com borda de alerta
-    ctx.fillStyle = '#2B1F1E';
+    // Forma geométrica de alerta (losango pontiagudo / estrela de aviso) — distinta dos recicláveis suaves
+    ctx.fillStyle = '#2B1618';
     ctx.strokeStyle = PALETTE.danger;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(0, 0, size * 0.44, 0, Math.PI * 2);
+    const spikes = 8;
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? size * 0.52 : size * 0.4;
+      const a = (i * Math.PI) / spikes + animTime * 0.6;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
+    const s = size / 48;
+    ctx.scale(s, s);
+
     if (type === 'comida') {
-      // Resto de maçã / orgânico
       ctx.fillStyle = '#EF4444';
       ctx.beginPath();
       ctx.ellipse(0, -8, 9, 4.5, 0, 0, Math.PI * 2);
@@ -254,14 +376,7 @@ window.Sprites = (() => {
       ctx.fill();
       ctx.fillStyle = '#FEF3C7';
       ctx.fillRect(-3.5, -7, 7, 14);
-      ctx.strokeStyle = '#78350F';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -12);
-      ctx.lineTo(2, -16);
-      ctx.stroke();
     } else if (type === 'guardanapo') {
-      // Guardanapo sujo amassado
       ctx.fillStyle = '#E5E7EB';
       ctx.beginPath();
       ctx.moveTo(-10, -4);
@@ -272,35 +387,31 @@ window.Sprites = (() => {
       ctx.lineTo(-11, 6);
       ctx.closePath();
       ctx.fill();
-      // Manchas de café/gordura
       ctx.fillStyle = '#92400E';
       ctx.beginPath();
       ctx.arc(-2, -1, 4.5, 0, Math.PI * 2);
       ctx.arc(4, 4, 3, 0, Math.PI * 2);
       ctx.fill();
     } else if (type === 'isopor') {
-      // Bandeja de isopor sujo
       ctx.fillStyle = '#F8FAFC';
       ctx.strokeStyle = '#94A3B8';
       ctx.lineWidth = 1.8;
-      roundRect(ctx, -12, -8, 24, 16, 4);
+      roundRect(ctx, -11, -7, 22, 14, 3);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#B45309';
       ctx.beginPath();
-      ctx.ellipse(1, 0, 6, 4, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(1, 0, 5.5, 3.5, 0.3, 0, Math.PI * 2);
       ctx.fill();
     } else if (type === 'pilha') {
-      // Pilha / bateria (coleta especial!)
       ctx.fillStyle = '#111827';
       ctx.strokeStyle = '#F59E0B';
       ctx.lineWidth = 2;
-      roundRect(ctx, -8, -10, 16, 21, 3);
+      roundRect(ctx, -8, -10, 16, 20, 3);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#F59E0B';
       ctx.fillRect(-4, -14, 8, 4);
-      // Raio
       ctx.fillStyle = '#FBBF24';
       ctx.beginPath();
       ctx.moveTo(1, -6);
@@ -312,7 +423,6 @@ window.Sprites = (() => {
       ctx.closePath();
       ctx.fill();
     } else {
-      // Saco de rejeito
       ctx.fillStyle = '#374151';
       ctx.strokeStyle = '#9CA3AF';
       ctx.lineWidth = 1.8;
@@ -322,9 +432,8 @@ window.Sprites = (() => {
       ctx.stroke();
       ctx.fillStyle = '#EF4444';
       ctx.fillRect(-5, -9, 10, 4);
-      // X de rejeito
       ctx.strokeStyle = '#F87171';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(-4, -1);
       ctx.lineTo(4, 7);
@@ -333,28 +442,64 @@ window.Sprites = (() => {
       ctx.stroke();
     }
 
+    // Mini ícone "!" no canto superior para leitura imediata (daltonismo)
+    ctx.fillStyle = PALETTE.danger;
+    ctx.beginPath();
+    ctx.arc(14, -14, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 14, -13.5);
+
     ctx.restore();
   }
 
   /**
-   * Desenha o Super Chefão do Desperdício (montanha de rejeito animada, arte própria).
+   * Super Chefão do Desperdício com barra de vida que encolhe e 3 expressões de cansaço (Item 5).
    */
-  function drawBoss(ctx, x, y, w, h, animTime, hitFlash, stunned) {
+  function drawBoss(ctx, x, y, w, h, animTime, hitFlash, stunned, hpPct = 100) {
     ctx.save();
-    const wobble = Math.sin(animTime * 5) * 5;
+    const tiredLevel = hpPct <= 35 ? 2 : hpPct <= 68 ? 1 : 0;
+    const wobble = Math.sin(animTime * (tiredLevel === 2 ? 9 : 5)) * (tiredLevel === 2 ? 7 : 5);
     ctx.translate(x + w / 2, y + h);
 
+    // Barra de vida do Chefão encolhendo acima da cabeça
+    const barW = w * 0.92;
+    const barH = 14;
+    const barY = -h - 28;
+    ctx.fillStyle = 'rgba(28, 38, 26, 0.85)';
+    roundRect(ctx, -barW / 2 - 3, barY - 3, barW + 6, barH + 6, 8);
+    ctx.fill();
+    ctx.fillStyle = '#3F3439';
+    roundRect(ctx, -barW / 2, barY, barW, barH, 6);
+    ctx.fill();
+    const fillW = Math.max(0, (barW * Math.max(0, Math.min(100, hpPct))) / 100);
+    ctx.fillStyle = hpPct > 50 ? PALETTE.orange : hpPct > 25 ? PALETTE.gold : '#EF4444';
+    if (fillW > 0) {
+      roundRect(ctx, -barW / 2, barY, fillW, barH, 6);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#FFFDE8';
+    ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`CHEFÃO ${Math.round(hpPct)}%`, 0, barY - 6);
+
     if (hitFlash > 0) {
-      ctx.filter = 'brightness(1.8)';
+      ctx.filter = 'brightness(1.85)';
     }
 
-    // Sombra pesada
+    // Sombra
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
     ctx.ellipse(0, -4, w * 0.52, 12, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Corpo principal (montanha irregular de rejeitos)
+    // Corpo (encolhe levemente quando cansado)
+    const bodyScaleY = tiredLevel === 2 ? 0.93 : 1;
+    ctx.scale(1, bodyScaleY);
+
     ctx.fillStyle = '#332A2E';
     ctx.strokeStyle = PALETTE.orange;
     ctx.lineWidth = 4;
@@ -368,7 +513,6 @@ window.Sprites = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Texturas de sacos/manchas no corpo
     ctx.fillStyle = '#4B3E44';
     ctx.beginPath();
     ctx.arc(-28, -45, 22, 0, Math.PI * 2);
@@ -376,20 +520,30 @@ window.Sprites = (() => {
     ctx.arc(0, -78 + wobble, 26, 0, Math.PI * 2);
     ctx.fill();
 
-    // Olhos brilhantes bravos (ou X quando atordoado)
+    // Rosto + expressões progressivas de cansaço
     ctx.save();
     ctx.translate(-8, -h * 0.58 + wobble);
-    if (stunned > 0) {
+    if (stunned > 0 || tiredLevel === 2) {
+      // Exausto / atordoado: olhos em espiral/X + gotas de suor + língua para fora
       ctx.strokeStyle = PALETTE.lime;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3.5;
       [-18, 18].forEach((ex) => {
         ctx.beginPath();
-        ctx.moveTo(ex - 7, -7);
-        ctx.lineTo(ex + 7, 7);
-        ctx.moveTo(ex + 7, -7);
-        ctx.lineTo(ex - 7, 7);
+        ctx.moveTo(ex - 7, -6);
+        ctx.lineTo(ex + 7, 6);
+        ctx.moveTo(ex + 7, -6);
+        ctx.lineTo(ex - 7, 6);
         ctx.stroke();
       });
+      // Boca ofegante com língua
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.ellipse(0, 24, 16, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FB7185';
+      ctx.beginPath();
+      ctx.ellipse(2, 31, 7, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       ctx.fillStyle = PALETTE.orange;
       ctx.beginPath();
@@ -401,30 +555,44 @@ window.Sprites = (() => {
       ctx.arc(-20, 0, 4, 0, Math.PI * 2);
       ctx.arc(16, 0, 4, 0, Math.PI * 2);
       ctx.fill();
-      // Sobrancelhas bravas
-      ctx.strokeStyle = '#111';
-      ctx.lineWidth = 5;
+      // Pálpebras pesadas no nível 1 (cansando)
+      if (tiredLevel === 1) {
+        ctx.fillStyle = '#332A2E';
+        ctx.fillRect(-30, -12, 24, 9);
+        ctx.fillRect(6, -12, 24, 9);
+      } else {
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-30, -14);
+        ctx.lineTo(-8, -6);
+        ctx.moveTo(30, -14);
+        ctx.lineTo(8, -6);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = PALETTE.lime;
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(-30, -14);
-      ctx.lineTo(-8, -6);
-      ctx.moveTo(30, -14);
-      ctx.lineTo(8, -6);
+      ctx.moveTo(-24, 24);
+      ctx.lineTo(-12, 16);
+      ctx.lineTo(0, 26);
+      ctx.lineTo(12, 16);
+      ctx.lineTo(24, 24);
       ctx.stroke();
     }
 
-    // Boca zigue-zague
-    ctx.strokeStyle = PALETTE.lime;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(-24, 24);
-    ctx.lineTo(-12, 16);
-    ctx.lineTo(0, 26);
-    ctx.lineTo(12, 16);
-    ctx.lineTo(24, 24);
-    ctx.stroke();
+    // Gotinhas de suor quando HP <= 68%
+    if (tiredLevel >= 1) {
+      const dropY = ((animTime * 40) % 24) - 24;
+      ctx.fillStyle = PALETTE.cyan;
+      ctx.beginPath();
+      ctx.arc(-34, dropY, 4.5, 0, Math.PI * 2);
+      ctx.arc(36, dropY + 10, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
-    // Braço que arremessa
+    // Braço
     const armAngle = Math.sin(animTime * 6.5) * 0.45;
     ctx.save();
     ctx.translate(-w * 0.36, -h * 0.52);
@@ -441,168 +609,293 @@ window.Sprites = (() => {
   }
 
   /**
-   * Cenários parallax próprios para cada fase + arena do Chefão.
+   * Cenários temáticos com parallax em 3 camadas (Item 13):
+   * - Fase 1 (A Sede): céu matinal, placa "SEDE LOCALIZA", contêineres coloridos por material.
+   * - Fase 2 (O Caminho da Coleta): céu dourado, skyline, ipês e caminhão da coleta no fundo.
+   * - Fase 3 (O Galpão Beija-Flor): banner "GALPÃO BEIJA-FLOR", fardos rotulados e BEIJA-FLOR voando!
    */
-  function drawBackground(ctx, bgType, width, height, groundY, scrollX) {
+  function drawBackground(ctx, bgType, width, height, groundY, scrollX, animTime = 0) {
     if (bgType === 'sede') {
-      // Fase 1: A Sede (Av. dos Alpes) — céu creme/ensolarado, prédio moderno, árvores
+      // Camada 1: Céu matinal limpo + nuvens suaves
       const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-      sky.addColorStop(0, '#FFFDE8');
-      sky.addColorStop(1, '#E8F3D6');
+      sky.addColorStop(0, '#CFEAF8');
+      sky.addColorStop(0.55, '#FFFDE8');
+      sky.addColorStop(1, '#E6F1D0');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, groundY);
 
-      // Sol estilizado laranja
-      ctx.fillStyle = 'rgba(250, 85, 29, 0.22)';
+      // Sol
+      ctx.fillStyle = 'rgba(250, 85, 29, 0.2)';
       ctx.beginPath();
-      ctx.arc(width - 120, 90, 56, 0, Math.PI * 2);
+      ctx.arc(width - 80, 76, 52, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = PALETTE.orange;
       ctx.beginPath();
-      ctx.arc(width - 120, 90, 34, 0, Math.PI * 2);
+      ctx.arc(width - 80, 76, 30, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fachadas da sede em parallax lento
-      const bOffset = -(scrollX * 0.2) % 340;
-      for (let bx = bOffset - 340; bx < width + 340; bx += 340) {
-        ctx.fillStyle = '#DCE5CC';
-        roundRect(ctx, bx + 20, groundY - 190, 170, 190, 8);
-        ctx.fill();
-        ctx.fillStyle = PALETTE.greenDark;
-        ctx.fillRect(bx + 20, groundY - 190, 170, 16);
-        // Janelas
-        ctx.fillStyle = '#9BB8A0';
-        for (let r = 0; r < 3; r++) {
-          for (let c = 0; c < 4; c++) {
-            ctx.fillRect(bx + 36 + c * 36, groundY - 156 + r * 44, 24, 28);
-          }
-        }
-        // Árvore de Goiânia
-        ctx.fillStyle = '#6B4E37';
-        ctx.fillRect(bx + 245, groundY - 76, 14, 76);
-        ctx.fillStyle = PALETTE.greenMid;
+      // Nuvens em parallax bem lento
+      const cOff = -(scrollX * 0.08) % 320;
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      for (let cx = cOff - 320; cx < width + 320; cx += 320) {
         ctx.beginPath();
-        ctx.arc(bx + 252, groundY - 96, 36, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = PALETTE.lime;
-        ctx.beginPath();
-        ctx.arc(bx + 264, groundY - 106, 18, 0, Math.PI * 2);
+        ctx.arc(cx + 60, 70, 22, 0, Math.PI * 2);
+        ctx.arc(cx + 84, 64, 28, 0, Math.PI * 2);
+        ctx.arc(cx + 112, 72, 20, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Calçada permeável da sede
+      // Camada 2: Fachada da Sede Localiza com placa "SEDE LOCALIZA"
+      const bOff = -(scrollX * 0.22) % 440;
+      for (let bx = bOff - 440; bx < width + 440; bx += 440) {
+        ctx.fillStyle = '#DCE5CC';
+        roundRect(ctx, bx + 20, groundY - 250, 220, 250, 10);
+        ctx.fill();
+        ctx.fillStyle = PALETTE.greenDark;
+        ctx.fillRect(bx + 20, groundY - 250, 220, 32);
+        // Placa "SEDE LOCALIZA"
+        ctx.fillStyle = PALETTE.lime;
+        ctx.font = '400 18px "Anton", Impact, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SEDE LOCALIZA', bx + 130, groundY - 228);
+        // Janelas
+        ctx.fillStyle = '#8FB49B';
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 4; c++) {
+            ctx.fillRect(bx + 36 + c * 48, groundY - 204 + r * 52, 34, 34);
+          }
+        }
+        // Árvore
+        ctx.fillStyle = '#6B4E37';
+        ctx.fillRect(bx + 320, groundY - 104, 16, 104);
+        ctx.fillStyle = PALETTE.greenMid;
+        ctx.beginPath();
+        ctx.arc(bx + 328, groundY - 128, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = PALETTE.lime;
+        ctx.beginPath();
+        ctx.arc(bx + 344, groundY - 140, 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Camada 3: Contêineres coloridos de reciclagem (Papel, Plástico, Vidro, Metal)
+      const binOff = -(scrollX * 0.45) % 420;
+      const binColors = [
+        { c: '#2563EB', l: 'PAP' },
+        { c: '#DC2626', l: 'PLA' },
+        { c: '#16A34A', l: 'VID' },
+        { c: '#EAB308', l: 'MET' },
+      ];
+      for (let rx = binOff - 420; rx < width + 420; rx += 420) {
+        binColors.forEach((b, idx) => {
+          const x = rx + 60 + idx * 32;
+          ctx.fillStyle = b.c;
+          roundRect(ctx, x, groundY - 46, 26, 46, 4);
+          ctx.fill();
+          ctx.fillStyle = '#1E293B';
+          ctx.fillRect(x - 2, groundY - 50, 30, 6);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 8px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(b.l, x + 13, groundY - 20);
+        });
+      }
+
+      // Piso calçada permeável
       ctx.fillStyle = PALETTE.greenDark;
       ctx.fillRect(0, groundY, width, height - groundY);
       ctx.fillStyle = PALETTE.lime;
       ctx.fillRect(0, groundY, width, 6);
-      const tileOffset = -(scrollX % 64);
-      ctx.fillStyle = 'rgba(255,253,232,0.14)';
-      for (let tx = tileOffset; tx < width + 64; tx += 64) {
+      const tileOff = -(scrollX % 64);
+      ctx.fillStyle = 'rgba(255,253,232,0.16)';
+      for (let tx = tileOff; tx < width + 64; tx += 64) {
         ctx.fillRect(tx, groundY + 18, 36, 10);
       }
     } else if (bgType === 'caminho') {
-      // Fase 2: O Caminho da Coleta — avenida de Goiânia com ipês e horizonte
+      // Fase 2: Fim de tarde dourado em Goiânia + skyline + caminhão da coleta + ipês
       const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-      sky.addColorStop(0, '#FFE8D6');
+      sky.addColorStop(0, '#FDBA74');
+      sky.addColorStop(0.55, '#FFEDD5');
       sky.addColorStop(1, '#FFFDE8');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, groundY);
 
-      // Skyline suave azul-índigo
-      const sOffset = -(scrollX * 0.15) % 280;
-      ctx.fillStyle = 'rgba(27, 25, 140, 0.12)';
-      for (let sx = sOffset - 280; sx < width + 280; sx += 280) {
-        ctx.fillRect(sx + 10, groundY - 140, 60, 140);
-        ctx.fillRect(sx + 80, groundY - 210, 75, 210);
-        ctx.fillRect(sx + 170, groundY - 165, 90, 165);
+      // Camada 1: Skyline
+      const sOff = -(scrollX * 0.14) % 300;
+      ctx.fillStyle = 'rgba(27, 25, 140, 0.16)';
+      for (let sx = sOff - 300; sx < width + 300; sx += 300) {
+        ctx.fillRect(sx + 10, groundY - 190, 68, 190);
+        ctx.fillRect(sx + 90, groundY - 260, 82, 260);
+        ctx.fillRect(sx + 186, groundY - 210, 96, 210);
       }
 
-      // Postes e Ipês amarelos/lima em parallax médio
-      const pOffset = -(scrollX * 0.35) % 260;
-      for (let px = pOffset - 260; px < width + 260; px += 260) {
-        // Ipê
+      // Camada 2: Caminhão da Coleta Quinzenal passando ao fundo
+      const truckX = ((width + 260) - ((scrollX * 0.28) % (width + 420))) - 120;
+      ctx.save();
+      ctx.translate(truckX, groundY - 8);
+      // Baú verde CicloTrash
+      ctx.fillStyle = PALETTE.greenDark;
+      roundRect(ctx, 0, -82, 118, 66, 8);
+      ctx.fill();
+      ctx.fillStyle = PALETTE.lime;
+      ctx.font = '400 14px "Anton", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('COLETA 15 DIAS', 59, -46);
+      // Cabine laranja
+      ctx.fillStyle = PALETTE.orange;
+      roundRect(ctx, 118, -64, 44, 48, 8);
+      ctx.fill();
+      ctx.fillStyle = '#BAE6FD';
+      ctx.fillRect(134, -56, 22, 20);
+      // Rodas (do caminhão de fundo — não é item de jogo)
+      ctx.fillStyle = '#111827';
+      ctx.beginPath();
+      ctx.arc(32, -12, 14, 0, Math.PI * 2);
+      ctx.arc(138, -12, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Camada 3: Ipês amarelos e postes
+      const pOff = -(scrollX * 0.4) % 300;
+      for (let px = pOff - 300; px < width + 300; px += 300) {
         ctx.fillStyle = '#5C4033';
-        ctx.fillRect(px + 48, groundY - 82, 12, 82);
+        ctx.fillRect(px + 48, groundY - 102, 14, 102);
+        ctx.fillStyle = PALETTE.gold;
+        ctx.beginPath();
+        ctx.arc(px + 55, groundY - 124, 38, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = PALETTE.lime;
         ctx.beginPath();
-        ctx.arc(px + 54, groundY - 102, 34, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = PALETTE.orange;
-        ctx.beginPath();
-        ctx.arc(px + 40, groundY - 94, 16, 0, Math.PI * 2);
+        ctx.arc(px + 38, groundY - 112, 20, 0, Math.PI * 2);
         ctx.fill();
 
-        // Poste
         ctx.fillStyle = '#374151';
-        ctx.fillRect(px + 185, groundY - 150, 6, 150);
-        ctx.fillRect(px + 185, groundY - 150, 26, 5);
-        ctx.fillStyle = PALETTE.cream;
-        ctx.fillRect(px + 202, groundY - 145, 10, 5);
+        ctx.fillRect(px + 210, groundY - 175, 6, 175);
+        ctx.fillRect(px + 210, groundY - 175, 28, 5);
       }
 
-      // Asfalto com faixa tracejada
+      // Asfalto
       ctx.fillStyle = '#24292F';
       ctx.fillRect(0, groundY, width, height - groundY);
       ctx.fillStyle = PALETTE.orange;
       ctx.fillRect(0, groundY, width, 6);
-      const dashOffset = -(scrollX % 90);
+      const dashOff = -(scrollX % 90);
       ctx.fillStyle = PALETTE.lime;
-      for (let dx = dashOffset; dx < width + 90; dx += 90) {
-        ctx.fillRect(dx, groundY + 30, 48, 8);
+      for (let dx = dashOff; dx < width + 90; dx += 90) {
+        ctx.fillRect(dx, groundY + 28, 48, 8);
       }
     } else if (bgType === 'galpao') {
-      // Fase 3: O Galpão Beija-Flor — estrutura metálica, big-bags, faixa da cooperativa
+      // Fase 3: Galpão Beija-Flor — banner, fardos rotulados e BEIJA-FLOR voando!
       const bg = ctx.createLinearGradient(0, 0, 0, groundY);
-      bg.addColorStop(0, '#273E24');
-      bg.addColorStop(1, '#3B5C36');
+      bg.addColorStop(0, '#1D321B');
+      bg.addColorStop(0.5, '#2E4D2B');
+      bg.addColorStop(1, '#3F663A');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, groundY);
 
-      // Treliça do telhado
-      const tOffset = -(scrollX * 0.25) % 160;
-      ctx.strokeStyle = 'rgba(200, 206, 74, 0.28)';
+      // Treliça metálica + Banner "GALPÃO BEIJA-FLOR"
+      const tOff = -(scrollX * 0.22) % 380;
+      ctx.strokeStyle = 'rgba(200, 206, 74, 0.25)';
       ctx.lineWidth = 3;
-      for (let tx = tOffset - 160; tx < width + 160; tx += 160) {
+      for (let tx = tOff - 380; tx < width + 380; tx += 380) {
         ctx.beginPath();
-        ctx.moveTo(tx, 48);
-        ctx.lineTo(tx + 80, 12);
-        ctx.lineTo(tx + 160, 48);
+        ctx.moveTo(tx, 54);
+        ctx.lineTo(tx + 95, 16);
+        ctx.lineTo(tx + 190, 54);
+        ctx.lineTo(tx + 285, 16);
+        ctx.lineTo(tx + 380, 54);
         ctx.stroke();
-        // Pilares
-        ctx.fillStyle = 'rgba(255, 253, 232, 0.1)';
-        ctx.fillRect(tx + 72, 48, 16, groundY - 48);
-      }
 
-      // Big-bags de recicláveis no fundo
-      const bagOffset = -(scrollX * 0.35) % 280;
-      for (let bx = bagOffset - 280; bx < width + 280; bx += 280) {
-        ctx.fillStyle = '#E6E2C3';
-        roundRect(ctx, bx + 20, groundY - 92, 76, 92, 10);
-        ctx.fill();
+        // Banner da Cooperativa
         ctx.fillStyle = PALETTE.orange;
-        ctx.fillRect(bx + 20, groundY - 62, 76, 12);
-
-        ctx.fillStyle = '#D5E0C5';
-        roundRect(ctx, bx + 115, groundY - 78, 70, 78, 10);
+        roundRect(ctx, tx + 80, 62, 220, 42, 8);
         ctx.fill();
-        ctx.fillStyle = PALETTE.indigo;
-        ctx.fillRect(bx + 115, groundY - 52, 70, 10);
+        ctx.strokeStyle = PALETTE.cream;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.cream;
+        ctx.font = '400 22px "Anton", Impact, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GALPÃO BEIJA-FLOR', tx + 190, 91);
       }
+
+      // Fardos de recicláveis com textura e rótulo do material
+      const bales = [
+        { color: '#D7A86E', band: '#2563EB', label: 'PAPEL' },
+        { color: '#7DD3FC', band: '#0369A1', label: 'PET' },
+        { color: '#CBD5E1', band: '#1B198C', label: 'LATINHA' },
+        { color: '#86EFAC', band: '#166534', label: 'VIDRO' },
+      ];
+      const bagOff = -(scrollX * 0.36) % 440;
+      for (let bx = bagOff - 440; bx < width + 440; bx += 440) {
+        bales.forEach((b, idx) => {
+          const x = bx + 20 + idx * 104;
+          const bh = 86 + (idx % 2) * 18;
+          ctx.fillStyle = b.color;
+          roundRect(ctx, x, groundY - bh, 86, bh, 8);
+          ctx.fill();
+          // Faixas de amarração do fardo
+          ctx.fillStyle = b.band;
+          ctx.fillRect(x, groundY - bh + 22, 86, 18);
+          ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 22, groundY - bh);
+          ctx.lineTo(x + 22, groundY);
+          ctx.moveTo(x + 64, groundY - bh);
+          ctx.lineTo(x + 64, groundY);
+          ctx.stroke();
+          // Rótulo
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(b.label, x + 43, groundY - bh + 35);
+        });
+      }
+
+      // Beija-flor animado voando pelo galpão! (Item 13)
+      const birdX = ((animTime * 95) % (width + 140)) - 70;
+      const birdY = 148 + Math.sin(animTime * 4.2) * 24;
+      const wingFlap = Math.sin(animTime * 42) * 12;
+      ctx.save();
+      ctx.translate(birdX, birdY);
+      // Asas batendo rápido
+      ctx.fillStyle = PALETTE.lime;
+      ctx.beginPath();
+      ctx.ellipse(-4, -8 + wingFlap * 0.5, 14, 6, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Corpo turquesa/verde
+      ctx.fillStyle = '#2DD4BF';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 7, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Cabeça + bico longo
+      ctx.fillStyle = '#0D9488';
+      ctx.beginPath();
+      ctx.arc(12, -3, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFDE8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(17, -3);
+      ctx.lineTo(29, -1);
+      ctx.stroke();
+      ctx.restore();
 
       // Esteira / piso do galpão
       ctx.fillStyle = '#1B2B19';
       ctx.fillRect(0, groundY, width, height - groundY);
       ctx.fillStyle = PALETTE.lime;
       ctx.fillRect(0, groundY, width, 7);
-      const rollerOffset = -(scrollX % 50);
+      const rollerOff = -(scrollX % 50);
       ctx.fillStyle = PALETTE.orange;
-      for (let rx = rollerOffset; rx < width + 50; rx += 50) {
+      for (let rx = rollerOff; rx < width + 50; rx += 50) {
         ctx.beginPath();
         ctx.arc(rx, groundY + 26, 7, 0, Math.PI * 2);
         ctx.fill();
       }
     } else {
-      // Arena do Super Chefão — céu dramático azul-índigo e laranja
+      // Arena do Super Chefão — céu noturno índigo/laranja dramático
       const bg = ctx.createLinearGradient(0, 0, 0, groundY);
       bg.addColorStop(0, PALETTE.indigo);
       bg.addColorStop(0.65, '#3E1C5A');
@@ -610,25 +903,23 @@ window.Sprites = (() => {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, groundY);
 
-      // Holofotes animados
       ctx.save();
       ctx.globalAlpha = 0.14;
       ctx.fillStyle = PALETTE.lime;
       ctx.beginPath();
-      ctx.moveTo(140, groundY);
-      ctx.lineTo(280, 0);
-      ctx.lineTo(390, 0);
+      ctx.moveTo(width * 0.18, groundY);
+      ctx.lineTo(width * 0.34, 0);
+      ctx.lineTo(width * 0.46, 0);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(width - 140, groundY);
-      ctx.lineTo(width - 360, 0);
-      ctx.lineTo(width - 240, 0);
+      ctx.moveTo(width * 0.82, groundY);
+      ctx.lineTo(width * 0.56, 0);
+      ctx.lineTo(width * 0.68, 0);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
-      // Piso da arena
       ctx.fillStyle = PALETTE.greenDark;
       ctx.fillRect(0, groundY, width, height - groundY);
       ctx.fillStyle = PALETTE.orange;

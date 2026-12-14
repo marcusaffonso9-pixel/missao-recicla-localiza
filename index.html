@@ -16,11 +16,14 @@
 
     <!-- 1. TELA DE ABERTURA (sem engrenagem pública — admin via #admin ou 5 toques no selo) -->
     <section id="screen-home" class="screen active">
+      <button id="btn-mute-home" class="top-right-sound" title="Ativar/Desativar som" aria-label="Som">🔊</button>
       <div class="brand-header">
         <span id="secret-admin-pill" class="pill" style="cursor:default;user-select:none;">LOCALIZA RECICLA · CICLOTRASH</span>
         <h1>MISSÃO <span>RECICLA</span></h1>
         <p class="brand-sub">Localiza Urbanismo · 3 fases + Super Chefão</p>
       </div>
+
+      <div class="daily-goal-banner">🎯 Meta de hoje: <strong>800 pontos</strong> — você consegue bater?</div>
 
       <div class="hero-showcase">
         <img id="showcase-ze" alt="Zé Coleta" />
@@ -36,7 +39,10 @@
       <div class="btn-stack">
         <button id="btn-play-home" class="btn btn-primary">▶ JOGAR AGORA</button>
         <button id="btn-ranking-home" class="btn btn-secondary">🏆 VER RANKING</button>
-        <button id="btn-toggle-home-qr" class="btn btn-ghost">📱 QR CODE PARA CONVIDAR COLEGAS</button>
+        <div class="btn-row" style="margin-top:0;">
+          <button id="btn-toggle-home-qr" class="btn btn-ghost">📱 QR CODE</button>
+          <button id="btn-copy-link-home" class="btn btn-ghost">📋 COPIAR LINK</button>
+        </div>
       </div>
 
       <div id="home-qr-box" class="qr-card" style="display:none;">
@@ -95,7 +101,7 @@
       <button id="btn-confirm-hero" class="btn btn-primary">CONFIRMAR HERÓI →</button>
     </section>
 
-    <!-- 4. COMO JOGAR -->
+    <!-- 4. COMO JOGAR + COMO PONTUA -->
     <section id="screen-howto" class="screen">
       <span class="pill indigo">COMO JOGAR</span>
       <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">FÁCIL NO CELULAR E NO PC!</h2>
@@ -105,25 +111,35 @@
         <div class="howto-item">
           <div class="howto-icon">👆</div>
           <strong>PULAR / ABAIXAR</strong>
-          <span>No celular: toque para pular (segure = pula mais alto) e deslize para baixo para abaixar.</span>
+          <span>Toque para pular (segure = pula mais alto) e deslize para baixo para abaixar.</span>
         </div>
         <div class="howto-item">
           <div class="howto-icon">♻️</div>
           <strong>COLETE (+10)</strong>
-          <span>Papel/papelão, PET, plástico, vidro e latinha de alumínio.</span>
+          <span>Papel, PET, plástico, vidro, latinha + itens especiais (⭐ ouro, 🧲 ímã, 🛡️ escudo, ❤️ vida).</span>
         </div>
         <div class="howto-item">
-          <div class="howto-icon">🚫</div>
+          <div class="howto-icon">⚠️</div>
           <strong>DESVIE (−1 ❤️)</strong>
-          <span>Resto de comida, guardanapo/isopor sujo, pilha e saco de rejeito.</span>
+          <span>Rejeitos têm forma pontiaguda com “!”: comida, guardanapo/isopor sujo, pilha e saco.</span>
         </div>
       </div>
 
-      <div class="keyboard-hint">
+      <!-- Telinha "Como pontua" (Item 8) -->
+      <div class="scoring-card">
+        <strong>📊 COMO PONTUA</strong>
+        <ul>
+          <li>Reciclável: <strong>+10 pts</strong> (5 seguidos = <strong>COMBO 2×</strong>!) · Item Dourado: <strong>+50 pts</strong></li>
+          <li>Quiz certo: <strong>+50 pts</strong> · Relâmpago do Chefão: <strong>+100 pts</strong> · Vencer Chefão: <strong>+250 pts</strong></li>
+          <li>Corações renovam a cada fase · Perder os 3 corações zera <strong>apenas</strong> os pontos da fase atual</li>
+        </ul>
+      </div>
+
+      <div class="keyboard-hint" style="margin-top:10px;">
         ⌨️ <strong>No computador:</strong> use <strong>Espaço</strong> ou seta <strong>↑</strong> para pular e seta <strong>↓</strong> para abaixar.
       </div>
 
-      <button id="btn-start-game" class="btn btn-primary" style="margin-top:14px;">COMEÇAR FASE 1! 🚀</button>
+      <button id="btn-start-game" class="btn btn-primary" style="margin-top:14px;">COMEÇAR! 🚀</button>
     </section>
 
     <!-- 5. TELA DO JOGO -->
@@ -132,12 +148,14 @@
         <div class="hud-group">
           <span id="hud-hearts" class="hud-hearts">❤️❤️❤️</span>
           <span id="hud-score" class="hud-score">0 PTS</span>
+          <span id="hud-buffs" class="hud-buffs"></span>
         </div>
         <span id="hud-phase" class="hud-phase">FASE 1: A SEDE</span>
         <div class="hud-bar-wrap">
           <div id="hud-bar-fill" class="hud-bar-fill"></div>
         </div>
         <div class="hud-group">
+          <button id="btn-skip-tut" class="hud-btn" style="display:none;background:var(--orange);">Pular ⏭</button>
           <button id="btn-pause" class="hud-btn" title="Pausar" aria-label="Pausar">⏸</button>
           <button id="btn-mute" class="hud-btn" title="Som" aria-label="Som">🔊</button>
           <button id="btn-exit-game" class="hud-btn hud-btn-exit" title="Sair" aria-label="Sair">✕</button>
@@ -165,6 +183,8 @@
       <span class="pill">RESULTADO DA PARTIDA</span>
       <h2 id="res-title" style="font-size:2.1rem;color:#273E24;margin-top:8px;">MISSÃO CONCLUÍDA!</h2>
 
+      <div id="res-daily-goal" class="daily-goal-banner" style="margin-top:10px;"></div>
+
       <div class="stat-grid">
         <div class="stat-box">
           <div id="res-score" class="num">0</div>
@@ -188,11 +208,15 @@
       </div>
 
       <div id="res-nudge" class="nudge-box"></div>
+      <div id="res-area-nudge" class="nudge-box" style="border-color:var(--indigo);color:var(--indigo);background:#EEF2FF;display:none;"></div>
 
       <div id="result-actions" class="btn-stack">
         <button id="btn-play-again" class="btn btn-primary">🔄 JOGAR DE NOVO (SUBIR NO RANKING)</button>
-        <button id="btn-share-whatsapp" class="btn btn-whatsapp">📲 COMPARTILHAR RESULTADO NO WHATSAPP</button>
-        <div class="btn-row">
+        <div class="btn-row" style="margin-top:0;">
+          <button id="btn-share-whatsapp" class="btn btn-whatsapp" style="font-size:1.02rem;">📲 WHATSAPP</button>
+          <button id="btn-copy-link-result" class="btn btn-secondary" style="font-size:1.02rem;">📋 COPIAR LINK</button>
+        </div>
+        <div class="btn-row" style="margin-top:0;">
           <button id="btn-see-ranking" class="btn btn-secondary">🏆 RANKING</button>
           <button id="btn-see-invite" class="btn btn-indigo">📊 APRESENTAÇÃO</button>
         </div>
@@ -233,7 +257,8 @@
 
       <div class="qr-card">
         <img src="qrcode-missao-recicla.png" alt="QR Code do jogo Missão Recicla" />
-        <p><strong>Convide sua equipe!</strong> Mostre este QR Code para um colega escanear e jogar agora mesmo.</p>
+        <p><strong>Convide sua equipe!</strong> Mostre este QR Code ou copie o link para um colega jogar agora mesmo.</p>
+        <button id="btn-copy-link-final" class="btn btn-ghost" style="margin-top:8px;">📋 COPIAR LINK DO JOGO</button>
       </div>
 
       <div class="btn-stack">
@@ -377,7 +402,7 @@
     </div>
   </div>
 
-  <!-- OVERLAY DO QUIZ (com cronômetro visível na pergunta-relâmpago do Chefão) -->
+  <!-- OVERLAY DO QUIZ -->
   <div id="overlay-quiz" class="overlay">
     <div class="quiz-card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
