@@ -236,12 +236,35 @@
   }
 
   // =========================================================================
-  // MAPA DE PROGRESSO ISOMÉTRICO (4 pontos sobrepostos — ~3s ou toque para pular)
+  // MAPA DE PROGRESSO ETAPA POR ETAPA (ESTILO MARIO WORLD)
   // =========================================================================
+  const MAP_COORDS = [
+    { left: '52%', top: '86%' },
+    { left: '31%', top: '70%' },
+    { left: '61%', top: '57%' },
+    { left: '35%', top: '43%' },
+  ];
+  const LS_MAP_SESSION = 'mr_map_session_v1';
+  let mapUnlockTimeout = null;
+
+  function saveMapProgress(stageIndex, partialScore = 0) {
+    try {
+      localStorage.setItem(LS_MAP_SESSION, JSON.stringify({ stageIndex, partialScore, ts: Date.now() }));
+    } catch {}
+  }
+
+  function clearMapProgress() {
+    try { localStorage.removeItem(LS_MAP_SESSION); } catch {}
+  }
+
   function clearMapTimer() {
     if (mapAutoTimer) {
       clearInterval(mapAutoTimer);
       mapAutoTimer = null;
+    }
+    if (mapUnlockTimeout) {
+      clearTimeout(mapUnlockTimeout);
+      mapUnlockTimeout = null;
     }
   }
 
@@ -252,37 +275,107 @@
     if (cb) cb();
   }
 
-  function showProgressMap(stageIndex, onContinue) {
+  function showProgressMap(stageIndex, onContinue, options = {}) {
     clearMapTimer();
     mapContinueCallback = onContinue;
+    const { animateFromPrev = false, partialScore = 0 } = options;
+    saveMapProgress(stageIndex, partialScore);
 
     const stageTitles = [
-      'PARADA 1: A SEDE LOCALIZA',
-      'PARADA 2: O CAMINHO DA COLETA',
-      'PARADA 3: O GALPÃO BEIJA-FLOR',
+      'PRÓXIMA: FASE 1 · A SEDE LOCALIZA',
+      'PRÓXIMA: FASE 2 · O CAMINHO DA COLETA',
+      'PRÓXIMA: FASE 3 · O GALPÃO BEIJA-FLOR',
       'DESAFIO FINAL: PÁTIO DO CHEFÃO!',
     ];
+    const stageSubs = [
+      'Etapa 1 liberada! Vença cada fase para desbloquear a próxima parada.',
+      'Fase 1 vencida! Caminho liberado até a Avenida da Coleta.',
+      'Fase 2 vencida! Caminho liberado até a Cooperativa Beija-Flor.',
+      'Todas as 3 fases vencidas! O Pátio do Super Chefão foi desbloqueado!',
+    ];
+
     $('#map-title').textContent = stageTitles[stageIndex] || 'MAPA DA MISSÃO';
-    $('#map-pill').textContent = stageIndex === 3 ? 'DESAFIO FINAL' : `FASE ${stageIndex + 1} DE 3`;
+    $('#map-sub').textContent = stageSubs[stageIndex] || '';
+    $('#map-pill').textContent = stageIndex === 3 ? '🔥 DESAFIO FINAL' : `ETAPA ${stageIndex + 1} DE 4`;
+    $('#map-score-pill').textContent = `${partialScore} PTS`;
 
-    $$('#map-board .map-node').forEach((node) => {
-      const idx = Number(node.dataset.stage);
-      const dot = node.querySelector('.map-dot');
-      node.classList.remove('current', 'cleared');
-      if (idx < stageIndex) {
-        node.classList.add('cleared');
-        dot.textContent = '★';
-      } else if (idx === stageIndex) {
-        node.classList.add('current');
-        dot.textContent = idx === 3 ? '🔥' : String(idx + 1);
-      } else {
-        dot.textContent = idx === 3 ? '🔥' : String(idx + 1);
+    // Personagem + Beija-flor no mapa
+    const traveler = $('#map-traveler');
+    $('#map-traveler-hero').src = window.Sprites.getHeroAvatar(getActiveHeroId(), 'run1');
+    $('#map-traveler-bird').src = 'assets/bird/beijaflor_fly1.webp';
+
+    const applyNodeVisuals = (unlockedUpTo, justUnlockedIdx = -1) => {
+      $$('#map-board .map-node').forEach((node) => {
+        const idx = Number(node.dataset.stage);
+        const dot = node.querySelector('.map-dot');
+        node.classList.remove('current', 'cleared', 'locked', 'unlock-pop');
+        if (idx < unlockedUpTo) {
+          node.classList.add('cleared');
+          dot.innerHTML = '<img class="map-star-img" src="assets/elements/star_gold.webp" alt="Estrela" />';
+        } else if (idx === unlockedUpTo) {
+          node.classList.add('current');
+          if (idx === justUnlockedIdx) node.classList.add('unlock-pop');
+          dot.textContent = idx === 3 ? '🔥' : String(idx + 1);
+        } else {
+          node.classList.add('locked');
+          dot.textContent = '🔒';
+        }
+      });
+    };
+
+    // Trilhas SVG entre os 4 nós
+    for (let s = 0; s < 3; s++) {
+      const pathEl = $(`#map-path-${s}`);
+      if (!pathEl) continue;
+      pathEl.classList.remove('lit', 'unlocking');
+      if (s < stageIndex - (animateFromPrev ? 1 : 0)) {
+        pathEl.classList.add('lit');
       }
-    });
+    }
 
-    let left = 3;
+    if (animateFromPrev && stageIndex > 0) {
+      const prevIdx = stageIndex - 1;
+      // Posiciona viajante sem transição no nó anterior, com o próximo nó ainda com cadeado
+      traveler.style.transition = 'none';
+      traveler.style.left = MAP_COORDS[prevIdx].left;
+      traveler.style.top = MAP_COORDS[prevIdx].top;
+      applyNodeVisuals(prevIdx, -1);
+      // Já marca o nó anterior como concluído com estrela
+      const prevNode = $(`#map-board .map-node[data-stage="${prevIdx}"]`);
+      if (prevNode) {
+        prevNode.classList.remove('current');
+        prevNode.classList.add('cleared');
+        prevNode.querySelector('.map-dot').innerHTML = '<img class="map-star-img" src="assets/elements/star_gold.webp" alt="Estrela" />';
+      }
+      showScreen('screen-map');
+
+      // Inicia animação: acende caminho -> quebra cadeado -> herói + beija-flor viajam até o novo nó!
+      requestAnimationFrame(() => {
+        const seg = $(`#map-path-${prevIdx}`);
+        if (seg) seg.classList.add('unlocking');
+        mapUnlockTimeout = setTimeout(() => {
+          traveler.style.transition = '';
+          traveler.style.left = MAP_COORDS[stageIndex].left;
+          traveler.style.top = MAP_COORDS[stageIndex].top;
+          applyNodeVisuals(stageIndex, stageIndex);
+          window.SoundFX.mapUnlock();
+          if (seg) {
+            seg.classList.remove('unlocking');
+            seg.classList.add('lit');
+          }
+        }, 480);
+      });
+    } else {
+      traveler.style.transition = 'none';
+      traveler.style.left = MAP_COORDS[stageIndex].left;
+      traveler.style.top = MAP_COORDS[stageIndex].top;
+      applyNodeVisuals(stageIndex, -1);
+      showScreen('screen-map');
+      requestAnimationFrame(() => { traveler.style.transition = ''; });
+    }
+
+    let left = animateFromPrev ? 3 : 3;
     $('#map-countdown').textContent = `Avança em ${left}s · toque para pular`;
-    showScreen('screen-map');
 
     mapAutoTimer = setInterval(() => {
       left -= 1;
@@ -295,23 +388,28 @@
   }
 
   // =========================================================================
-  // QUIZ ENTRE FASES (nunca no chefão, barrinha de tempo visível em todos)
+  // QUIZ DAS 3 FRAÇÕES (Quiz 1 = Reciclável, Quiz 2 = Orgânico, Quiz 3 = Rejeito)
   // =========================================================================
+  const FRACTION_LABELS = {
+    reciclavel: 'RECICLÁVEL ♻️',
+    organico: 'ORGÂNICO 🍌',
+    rejeito: 'REJEITO ⚠️',
+  };
+
   function pickQuestionForStage(phaseIndex) {
     const bank = window.GAME_CONFIG.quizBank;
-    let preferredId = null;
+    const phaseCfg = window.GAME_CONFIG.phases[phaseIndex];
+    const targetFraction = (phaseCfg && phaseCfg.quizFraction) || ['reciclavel', 'organico', 'rejeito'][phaseIndex] || 'reciclavel';
 
-    if (sessionsPlayedThisDevice === 0) {
-      preferredId = window.GAME_CONFIG.phases[phaseIndex].fixedQuestionId;
+    // Garante 1 pergunta da fração exata da fase, sem repetir na partida!
+    let pool = bank.filter((item) => item.fracao === targetFraction && !sessionQuestionIds.includes(item.id));
+    if (pool.length === 0) {
+      pool = bank.filter((item) => item.fracao === targetFraction);
     }
-
-    let q = preferredId ? bank.find((item) => item.id === preferredId && !sessionQuestionIds.includes(item.id)) : null;
-
-    if (!q) {
-      const pool = bank.filter((item) => !sessionQuestionIds.includes(item.id));
-      q = pool[Math.floor(Math.random() * pool.length)] || bank[0];
+    if (pool.length === 0) {
+      pool = bank.filter((item) => !sessionQuestionIds.includes(item.id));
     }
-
+    const q = pool[Math.floor(Math.random() * pool.length)] || bank[0];
     sessionQuestionIds.push(q.id);
     return q;
   }
@@ -334,9 +432,10 @@
     activeQuizContext = { phaseIndex };
     const q = pickQuestionForStage(phaseIndex);
     const phaseCfg = window.GAME_CONFIG.phases[phaseIndex];
+    const fracLabel = FRACTION_LABELS[q.fracao] || q.tema || 'ATITUDE AMBIENTAL';
 
-    $('#quiz-badge').textContent = `QUIZ · ${phaseCfg ? phaseCfg.name.toUpperCase() : `FASE ${phaseIndex + 1}`}`;
-    $('#quiz-title').textContent = 'ATITUDE AMBIENTAL';
+    $('#quiz-badge').textContent = `QUIZ FASE ${phaseIndex + 1} · ${fracLabel}`;
+    $('#quiz-title').textContent = `FRAÇÃO: ${fracLabel}`;
     $('#quiz-question').textContent = q.pergunta;
 
     const fb = $('#quiz-feedback');
@@ -439,6 +538,7 @@
       { key: 'pet', img: 'assets/items/pet.webp', label: 'PET' },
       { key: 'vidro', img: 'assets/items/vidro.webp', label: 'Vidro' },
       { key: 'latinha', img: 'assets/items/latinha.webp', label: 'Latinha' },
+      { key: 'organico', img: 'assets/organics/banana.webp', label: 'Orgânico' },
       { key: 'lata_dourada', img: 'assets/items/lata_dourada.webp', label: 'Ouro' },
     ];
 
@@ -471,16 +571,22 @@
     if (!activeQuizContext) return;
     activeQuizContext = null;
 
-    // Mostra o Mapa de Progresso antes da próxima fase / Chefão!
+    // Volta ao Mapa com animação de ativação etapa-por-etapa (trilha acende -> cadeado abre -> herói + beija-flor viajam!)
     const nextStage = window.GameEngine.getNextStageIndex();
-    showProgressMap(nextStage, () => {
-      showScreen('screen-game');
-      window.GameEngine.continueAfterPhaseQuiz();
-    });
+    const st = window.GameEngine.getSessionStats();
+    showProgressMap(
+      nextStage,
+      () => {
+        showScreen('screen-game');
+        window.GameEngine.continueAfterPhaseQuiz();
+      },
+      { animateFromPrev: true, partialScore: st ? st.score : 0 }
+    );
   }
 
   function startNewRun() {
     sessionQuestionIds = [];
+    clearMapProgress();
     window.SoundFX.unlock();
     const heroId = getActiveHeroId();
     if (currentPlayer && currentPlayer.hero !== heroId) {
@@ -490,11 +596,15 @@
     $('#hud-player-name').textContent = currentPlayer ? currentPlayer.name : '';
     const runTutorial = !localStorage.getItem('mr_tut_done');
 
-    // Mostra o Mapa de Progresso (Parada 1: A Sede) antes de iniciar a partida!
-    showProgressMap(0, () => {
-      showScreen('screen-game');
-      window.GameEngine.startSession(heroId, { runTutorial });
-    });
+    // Mapa inicial: SÓ Fase 1 ativa (Fases 2, 3 e Chefão com cadeado!)
+    showProgressMap(
+      0,
+      () => {
+        showScreen('screen-game');
+        window.GameEngine.startSession(heroId, { runTutorial });
+      },
+      { animateFromPrev: false, partialScore: 0 }
+    );
   }
 
   function lockResultButtonsBriefly() {
@@ -662,6 +772,7 @@
     showScreen('screen-result');
     lockResultButtonsBriefly();
 
+    clearMapProgress();
     try {
       lastShareCard = await window.ShareCard.generate({
         playerName: currentPlayer.name,
@@ -670,6 +781,8 @@
         rank: myRank,
         stars: stats.stars || 0,
         items: stats.itemsCollected,
+        recyclables: stats.recyclablesCollected || 0,
+        organics: stats.organicsCollected || 0,
         goldenCans: stats.goldenCans || 0,
         bossDefeated: stats.bossDefeated,
         photoUrl: consentedPhoto,
@@ -1208,6 +1321,7 @@
   }
 
   function init() {
+    window.Sprites.preloadAll();
     populateAreas();
     renderHeroCards();
     currentPlayer = window.GameBackend.getSavedPlayer();
@@ -1220,8 +1334,29 @@
 
     window.GameEngine.init($('#game-canvas'), {
       onHudUpdate(hud) {
-        $('#hud-hearts').textContent = '❤️'.repeat(Math.max(0, hud.lives)) + '🤍'.repeat(Math.max(0, 3 - hud.lives));
+        // Corações: ativos ❤️ + coração escuro oficial (heart_off.webp) para perdidos!
+        const lostCount = Math.max(0, 3 - hud.lives);
+        const heartsHtml =
+          '❤️'.repeat(Math.max(0, hud.lives)) +
+          '<img class="hud-heart-lost" src="assets/vfx/heart_off.webp" alt="Coração perdido" />'.repeat(lostCount);
+        $('#hud-hearts').innerHTML = heartsHtml;
         $('#hud-score').textContent = `${hud.score} PTS`;
+
+        // Contadores separados das 3 frações + medidor do balde de compostagem!
+        if ($('#hud-fractions')) {
+          $('#hud-fractions').textContent = `♻️ ${hud.recyclables || 0} · 🍌 ${hud.organics || 0}`;
+        }
+        const compEl = $('#hud-compost');
+        const compTxt = $('#hud-compost-txt');
+        if (compEl && compTxt) {
+          if (hud.compostSec > 0) {
+            compEl.classList.add('active');
+            compTxt.textContent = `🌱 ${hud.compostSec}s`;
+          } else {
+            compEl.classList.remove('active');
+            compTxt.textContent = `${hud.compostCharge || 0}/3`;
+          }
+        }
 
         const buffs = [];
         if (hud.comboMult >= 4) buffs.push('💥4X');
@@ -1242,16 +1377,17 @@
           const ready = Boolean(hud.bossHeldItem);
           btnThrow.classList.toggle('ready', ready);
           $('#throw-charge-txt').textContent = ready
-            ? 'PRONTO! JOGUE DE VOLTA!'
-            : 'CAPTURE UM RECICLÁVEL';
+            ? (hud.bossHeldKind === 'organic' ? '🍌 LANÇAR ORGÂNICO!' : '♻️ LANÇAR (2× DANO!)')
+            : 'CAPTURE UM ITEM';
         } else {
           btnThrow.style.display = 'none';
           btnThrow.classList.remove('ready');
         }
 
+        const segLeft = Math.ceil((hud.bossHpHalfPoints || 0) / 2);
         $('#hud-phase').textContent =
           isBoss
-            ? `CHEFÃO ATO ${hud.bossAct} · HP ${hud.bossHpSegments}/${hud.bossMaxSegments} · ${hud.timeLeft}s`
+            ? `CHEFÃO ATO ${hud.bossAct} · HP ${segLeft}/7 · ${hud.timeLeft}s`
             : `${hud.label} · ${hud.timeLeft}s`;
         $('#hud-bar-fill').style.width = `${Math.round(hud.progress * 100)}%`;
       },

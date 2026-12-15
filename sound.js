@@ -147,6 +147,31 @@ window.SoundFX = (() => {
       tone(190, 0.18, 'sawtooth', 0.2, 0, 110);
       tone(145, 0.28, 'square', 0.15, 0.12, 85);
     },
+    superJump() {
+      // Impulso aéreo distinto para o Super Pulo (2x PULAR)!
+      tone(420, 0.12, 'triangle', 0.18, 0, 880);
+      tone(660, 0.16, 'sine', 0.16, 0.05, 1180);
+    },
+    organicCollect() {
+      // Som suave e orgânico (distinto do brilho metálico do reciclável)
+      tone(520, 0.08, 'sine', 0.16, 0, 680);
+      tone(740, 0.11, 'triangle', 0.14, 0.045);
+    },
+    compostActivate() {
+      // Fanfarra curta verde da Compostagem Ativa (3/3 orgânicos!)
+      const notes = [440, 554.37, 659.25, 880];
+      notes.forEach((n, i) => tone(n, 0.14, 'triangle', 0.2, i * 0.065));
+    },
+    mapUnlock() {
+      // Som de cadeado abrindo e caminho acendendo no Mapa!
+      tone(587.33, 0.09, 'triangle', 0.18, 0);
+      tone(880, 0.12, 'triangle', 0.18, 0.08);
+      tone(1174.66, 0.22, 'sine', 0.2, 0.17);
+    },
+    bossRoar() {
+      tone(160, 0.24, 'sawtooth', 0.24, 0, 72);
+      tone(110, 0.34, 'square', 0.18, 0.08, 55);
+    },
     victory() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
       const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52, 0.64, 0.78];

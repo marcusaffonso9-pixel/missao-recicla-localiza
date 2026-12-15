@@ -125,92 +125,112 @@
       <button id="btn-confirm-hero" class="btn btn-primary">CONFIRMAR AVATAR →</button>
     </section>
 
-    <!-- 4. COMO JOGAR + COMO PONTUA -->
+    <!-- 4. COMO JOGAR + AS 3 FRAÇÕES + SUPER PULO -->
     <section id="screen-howto" class="screen">
       <span class="pill indigo">COMO JOGAR</span>
-      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">FÁCIL NO CELULAR E NO PC!</h2>
+      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">3 FRAÇÕES + SUPER PULO!</h2>
       <div id="howto-hero-chip" style="text-align:left;"></div>
 
       <div class="howto-grid">
         <div class="howto-item">
-          <div class="howto-icon">👆</div>
-          <strong>PULAR / ABAIXAR</strong>
-          <span>Pule obstáculos baixos, suba em plataformas, bata nos blocos surpresa por baixo e abaixe sob rejeitos altos!</span>
+          <div class="howto-icon">🚀</div>
+          <strong>PULAR / 2× SUPER PULO</strong>
+          <span>Toque <strong>2× em PULAR</strong> no ar para o Super Pulo! Segure <strong>ABAIXAR</strong> sob rejeitos altos.</span>
         </div>
         <div class="howto-item">
           <div class="howto-icon">♻️</div>
-          <strong>COLETE (+10)</strong>
-          <span>Recicláveis com anel dourado, <strong>1 Lata Dourada secreta</strong> por fase, checkpoint e bolhas de power-up!</span>
+          <strong>AS 3 FRAÇÕES</strong>
+          <span><strong>♻️ Dourado (+20)</strong> · <strong>🍌 Verde (+10)</strong> nunca machuca e ativa a Compostagem (3/3) · <strong>⚠️ Vermelho</strong> desvie!</span>
         </div>
         <div class="howto-item">
           <div class="howto-icon">🎯</div>
           <strong>CHEFÃO (3 ATOS)</strong>
-          <span>Só <strong>PULAR + LANÇAR</strong>: capture recicláveis e acerte no ápice do pulo ou ponto fraco para <strong>CRÍTICO</strong>!</span>
+          <span>Capture itens e aperte <strong>LANÇAR</strong>! Reciclável destrói o dobro do orgânico!</span>
         </div>
       </div>
 
       <div class="scoring-card">
         <strong>📊 COMO PONTUA</strong>
         <ul>
-          <li>Reciclável: <strong>+10 pts</strong> · Combo: <strong>2× → 3× → 4×</strong> · Lata Dourada secreta: <strong>+100 pts + selo no card</strong></li>
-          <li>Quiz entre fases (barra de tempo): <strong>+50 acerto + até +30 por rapidez</strong></li>
-          <li>Super Chefão (7 segmentos de HP): <strong>+50</strong> acerto · <strong>+100 CRÍTICO</strong> · <strong>+250 + 3/s</strong> na vitória</li>
-          <li>Checkpoint no meio da fase salva o ponto · Morrer antes do checkpoint zera a fase atual</li>
+          <li><strong>♻️ Reciclável (+20)</strong> · <strong>🍌 Orgânico (+10)</strong> · 3 orgânicos = <strong>🌱 Compostagem Ativa (8s bolha verde + 2×)</strong></li>
+          <li><strong>★ Lata Dourada secreta (+100 + selo)</strong> · Combo <strong>2× → 3× → 4×</strong> · <strong>Quiz (1 de cada fração): +50 + até +30 rapidez</strong></li>
+          <li><strong>Super Chefão:</strong> ♻️ comum +50 / crítico +100 · 🍌 comum +25 / crítico +50 · Vitória +250 + 3/s</li>
         </ul>
       </div>
 
       <div class="keyboard-hint" style="margin-top:10px;">
-        ⌨️ <strong>No computador:</strong> <strong>Espaço/↑</strong> pular · <strong>↓</strong> segurar para abaixar · <strong>Enter/F</strong> lançar no Chefão.
+        ⌨️ <strong>No computador:</strong> <strong>Espaço/↑ (2× = Super Pulo)</strong> · <strong>↓</strong> segurar para abaixar · <strong>Enter/F</strong> lançar no Chefão.
       </div>
 
       <button id="btn-start-game" class="btn btn-primary" style="margin-top:14px;">VER MAPA E COMEÇAR! 🚀</button>
     </section>
 
-    <!-- 4B. MAPA DE PROGRESSO (c76d84e9... + 4 pontos sobrepostos em código) -->
+    <!-- 4B. MAPA DE PROGRESSO QUE ATIVA ETAPA POR ETAPA (ESTILO MARIO WORLD) -->
     <section id="screen-map" class="screen map-screen">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
         <span class="pill green" id="map-pill">MAPA DA MISSÃO</span>
+        <span id="map-score-pill" class="map-score-pill">0 PTS</span>
         <span id="map-countdown" class="map-countdown">Toque para pular</span>
       </div>
-      <h2 id="map-title" style="font-size:1.75rem;color:#273E24;margin-bottom:10px;">PRÓXIMA PARADA: A SEDE</h2>
+      <h2 id="map-title" style="font-size:1.65rem;color:#273E24;margin-bottom:4px;">PRÓXIMA: A SEDE LOCALIZA</h2>
+      <p id="map-sub" class="map-sub">Vença cada fase para desbloquear a próxima parada até o Chefão!</p>
 
       <div id="map-board" class="map-board" title="Toque para avançar">
-        <img src="assets/bg/mapa_progresso.webp" alt="Mapa da rota da reciclagem: Sede, Avenida, Galpão Beija-Flor e Pátio do Chefão" />
+        <img src="assets/bg/mapa_progresso.webp" alt="Mapa isométrico da rota da reciclagem" />
+
+        <!-- Trilha SVG ligando as 4 etapas (acende progressivamente conforme desbloqueia!) -->
+        <svg class="map-paths" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path id="map-path-0" class="map-path-seg" d="M 52 86 Q 40 79 31 70" />
+          <path id="map-path-1" class="map-path-seg" d="M 31 70 Q 48 64 61 57" />
+          <path id="map-path-2" class="map-path-seg" d="M 61 57 Q 48 50 35 43" />
+        </svg>
+
         <div class="map-node" data-stage="0" style="left:52%;top:86%;">
           <span class="map-dot">1</span>
           <span class="map-lbl">A Sede</span>
         </div>
-        <div class="map-node" data-stage="1" style="left:31%;top:70%;">
-          <span class="map-dot">2</span>
+        <div class="map-node locked" data-stage="1" style="left:31%;top:70%;">
+          <span class="map-dot">🔒</span>
           <span class="map-lbl">Caminho da Coleta</span>
         </div>
-        <div class="map-node" data-stage="2" style="left:61%;top:57%;">
-          <span class="map-dot">3</span>
+        <div class="map-node locked" data-stage="2" style="left:61%;top:57%;">
+          <span class="map-dot">🔒</span>
           <span class="map-lbl">Galpão Beija-Flor</span>
         </div>
-        <div class="map-node" data-stage="3" style="left:35%;top:43%;">
-          <span class="map-dot">🔥</span>
+        <div class="map-node boss-node locked" data-stage="3" style="left:35%;top:43%;">
+          <span class="map-dot">🔒</span>
           <span class="map-lbl">Pátio do Chefão</span>
+        </div>
+
+        <!-- Personagem + Beija-flor viajando sobre o mapa quando uma nova etapa ativa! -->
+        <div id="map-traveler" class="map-traveler" style="left:52%;top:86%;">
+          <img id="map-traveler-bird" class="map-bird-img" src="assets/bird/beijaflor_fly1.webp" alt="Beija-flor guia" />
+          <img id="map-traveler-hero" class="map-hero-img" src="assets/heroes/ze_coleta_idle.webp" alt="Herói no mapa" />
         </div>
       </div>
 
       <button id="btn-map-go" class="btn btn-primary" style="margin-top:12px;">VAMOS LÁ! →</button>
     </section>
 
-    <!-- 5. TELA DO JOGO -->
+    <!-- 5. TELA DO JOGO (HUD DAS 3 FRAÇÕES + MEDIDOR DE COMPOSTAGEM + CORAÇÃO ESCURO PERDIDO) -->
     <section id="screen-game" class="screen screen-wide">
       <div class="game-hud">
-        <div class="hud-group">
+        <div class="hud-group" style="gap:6px;">
           <span id="hud-player-name" class="hud-player-pill"></span>
-          <span id="hud-hearts" class="hud-hearts">❤️❤️❤️</span>
+          <span id="hud-hearts" class="hud-hearts"></span>
           <span id="hud-score" class="hud-score">0 PTS</span>
+          <span id="hud-fractions" class="hud-fractions">♻️ 0 · 🍌 0</span>
+          <span id="hud-compost" class="hud-compost" title="Medidor de Compostagem (3 orgânicos = proteção 8s)">
+            <img src="assets/elements/compost_bucket.webp" alt="Balde compostagem" />
+            <span id="hud-compost-txt">0/3</span>
+          </span>
           <span id="hud-buffs" class="hud-buffs"></span>
         </div>
         <span id="hud-phase" class="hud-phase">FASE 1: A SEDE</span>
         <div class="hud-bar-wrap">
           <div id="hud-bar-fill" class="hud-bar-fill"></div>
         </div>
-        <div class="hud-group">
+        <div class="hud-group" style="gap:5px;">
           <button id="btn-skip-tut" class="hud-btn" style="display:none;background:var(--orange);">Pular ⏭</button>
           <button id="btn-pause" class="hud-btn" title="Pausar" aria-label="Pausar">⏸</button>
           <button id="btn-mute" class="hud-btn" title="Som" aria-label="Som">🔊</button>
@@ -222,7 +242,7 @@
         <canvas id="game-canvas"></canvas>
       </div>
 
-      <!-- Controles: nas fases = ABAIXAR + PULAR; no Chefão = apenas LANÇAR + PULAR (2 botões!) -->
+      <!-- Controles: nas fases = ABAIXAR + PULAR (2x = Super Pulo); no Chefão = LANÇAR + PULAR -->
       <div class="touch-controls">
         <button id="btn-touch-duck" class="touch-btn">
           <span class="touch-main">⬇ ABAIXAR</span>
@@ -230,11 +250,11 @@
         </button>
         <button id="btn-throw-bin" class="touch-btn btn-throw-inline" style="display:none;">
           <span class="touch-main">🎯 LANÇAR</span>
-          <span id="throw-charge-txt" class="touch-sub">CAPTURE UM RECICLÁVEL</span>
+          <span id="throw-charge-txt" class="touch-sub">CAPTURE UM ITEM</span>
         </button>
         <button id="btn-touch-jump" class="touch-btn jump">
           <span class="touch-main">⬆ PULAR</span>
-          <span class="touch-sub">SEGURE = PULA MAIS ALTO</span>
+          <span class="touch-sub">2× NO AR = SUPER PULO!</span>
         </button>
       </div>
     </section>

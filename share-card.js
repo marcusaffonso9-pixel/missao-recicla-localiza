@@ -29,6 +29,8 @@ window.ShareCard = (() => {
     rank = null,
     stars = 0,
     items = 0,
+    recyclables = 0,
+    organics = 0,
     goldenCans = 0,
     bossDefeated = false,
     photoUrl = '',
@@ -173,16 +175,17 @@ window.ShareCard = (() => {
     ctx.font = '400 150px "Anton", Impact, sans-serif';
     ctx.fillText(`${score} PTS`, cx, 1114);
 
-    // Caixinhas de métricas (se posição desconhecida, exibe só Estrelas e Recicláveis!)
+    // Caixinhas de métricas (se posição desconhecida, exibe só Estrelas e Coletados!)
+    const recCount = recyclables || items || 0;
     const boxes = hasValidRank
       ? [
           { label: 'RANKING', val: `#${rank}` },
           { label: 'ESTRELAS', val: `${stars || 0}/9 ★` },
-          { label: 'RECICLÁVEIS', val: `${items || 0}` },
+          { label: 'RECICLÁVEIS', val: `${recCount}` },
         ]
       : [
           { label: 'ESTRELAS', val: `${stars || 0}/9 ★` },
-          { label: 'RECICLÁVEIS', val: `${items || 0}` },
+          { label: 'RECICLÁVEIS', val: `${recCount}` },
         ];
 
     const bw = boxes.length === 3 ? 264 : 390;
@@ -191,15 +194,20 @@ window.ShareCard = (() => {
     boxes.forEach((b, i) => {
       const bx = startX + i * (bw + gap);
       ctx.fillStyle = '#273E24';
-      roundRect(ctx, bx, 1208, bw, 118, 22);
+      roundRect(ctx, bx, 1192, bw, 112, 22);
       ctx.fill();
       ctx.fillStyle = '#C8CE4A';
-      ctx.font = '400 48px "Anton", Impact, sans-serif';
-      ctx.fillText(b.val, bx + bw / 2, 1254);
+      ctx.font = '400 46px "Anton", Impact, sans-serif';
+      ctx.fillText(b.val, bx + bw / 2, 1236);
       ctx.fillStyle = '#FFFDE8';
-      ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(b.label, bx + bw / 2, 1300);
+      ctx.font = '800 19px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(b.label, bx + bw / 2, 1280);
     });
+
+    // Linha de 3 frações: ♻️ Recicláveis · 🍌 Orgânicos compostados
+    ctx.fillStyle = '#273E24';
+    ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`♻️ ${recCount} recicláveis  ·  🍌 ${organics || 0} orgânicos`, cx, 1334);
 
     // Selos de conquista (Lata Dourada Secreta + Meta / Chefão)
     let badgeY = 1392;

@@ -1,16 +1,15 @@
 /**
- * Configuração central — Missão Recicla: Localiza Urbanismo
- * Edite este arquivo para atualizar a lista de áreas ou as chaves públicas do Supabase.
- * NUNCA coloque senhas administrativas neste arquivo público (a validação é 100% no servidor).
+ * Configuração central — Missão Recicla: Localiza Urbanismo (Rodada 7)
+ * 3 frações (Reciclável, Orgânico, Rejeito), Super Pulo, Mapa etapa por etapa,
+ * Chefão em 3 Atos (14 meios-pontos / 7 segmentos) e números oficiais 14/12/2026.
+ * NUNCA coloque senhas administrativas neste arquivo público (validação 100% no servidor).
  */
 window.GAME_CONFIG = {
   title: 'Missão Recicla: Localiza Urbanismo',
   subtitle: 'Programa Localiza Recicla · CicloTrash',
 
   // =========================================================================
-  // ÁREAS DE TRABALHO (LISTA PROVISÓRIA)
-  // Assim que a Localiza confirmar a lista oficial de áreas, basta editar abaixo.
-  // Mantenha "Outra" como última opção.
+  // ÁREAS DE TRABALHO (LISTA PROVISÓRIA — mantenha "Outra" por último)
   // =========================================================================
   areas: [
     'Administrativo',
@@ -33,13 +32,13 @@ window.GAME_CONFIG = {
       id: 'ze_coleta',
       name: 'Coletor',
       role: 'Coletor',
-      tagline: 'Ágil na coleta e craque na separação!',
+      tagline: 'Ágil na coleta e craque nas 3 frações!',
     },
     maria_latinha: {
       id: 'maria_latinha',
       name: 'Coletora',
       role: 'Coletora',
-      tagline: 'Olho vivo para nenhum reciclável escapar!',
+      tagline: 'Olho vivo para nenhum reciclável ou orgânico escapar!',
     },
   },
 
@@ -78,19 +77,19 @@ window.GAME_CONFIG = {
   ],
 
   // =========================================================================
-  // FASES DO JOGO (3 fases de 42-50s com trechos temáticos + Super Chefão em 3 atos)
+  // FASES DO JOGO (3 fases de 42-50s + Super Chefão 60s em 3 atos)
   // =========================================================================
   phases: [
     {
       id: 1,
       name: 'Fase 1: A Sede',
       location: 'Av. dos Alpes · Goiânia',
-      theme: 'Separação na fonte e acondicionamento',
+      theme: 'As 3 frações: reciclável, orgânico e rejeito',
       durationSec: 42,
       speed: 235,
       bgType: 'sede',
+      quizFraction: 'reciclavel',
       subZones: ['Fachada da Sede', 'Calçada da Sede', 'Estação de Recicláveis'],
-      fixedQuestionId: 1,
     },
     {
       id: 2,
@@ -100,8 +99,8 @@ window.GAME_CONFIG = {
       durationSec: 46,
       speed: 255,
       bgType: 'caminho',
+      quizFraction: 'organico',
       subZones: ['Avenida ao Entardecer', 'Rota da Coleta', 'Chegada do Caminhão'],
-      fixedQuestionId: 2,
     },
     {
       id: 3,
@@ -111,73 +110,55 @@ window.GAME_CONFIG = {
       durationSec: 50,
       speed: 270,
       bgType: 'galpao',
+      quizFraction: 'rejeito',
       subZones: ['Triagem & Esteira', 'Triagem de Fardos', 'Prensa & Expedição'],
-      fixedQuestionId: 3,
     },
   ],
 
   boss: {
     name: 'Super Chefão do Desperdício',
-    subtitle: 'Capture o reciclável e lance de volta em 3 atos!',
+    subtitle: 'Reciclável destrói o dobro! Capture e lance em 3 atos!',
     durationSec: 60,
-    hitsToWin: 7,
+    segments: 7,
+    maxHalfPoints: 14, // 7 segmentos x 2 meios-pontos cada
   },
 
   // =========================================================================
-  // BANCO OFICIAL DE 16 PERGUNTAS (banco-perguntas-quiz-localiza.md)
+  // BANCO OFICIAL REVISADO DAS 3 FRAÇÕES (Quiz 1=Reciclável, Quiz 2=Orgânico, Quiz 3=Rejeito)
   // =========================================================================
   quizBank: [
+    // --- GRUPO RECICLÁVEL ---
     {
       id: 1,
-      tema: 'Fase 1 — A Sede',
-      pergunta: 'Onde vai o copo descartável sujo de café?',
-      alternativas: [
-        'No reciclável, porque é plástico',
-        'No rejeito/orgânico, porque está contaminado',
-        'Na pia, depois de lavar bem',
-      ],
-      correta: 1,
-      feedback: 'Isso! Material sujo contamina o reciclável. Copo usado vai para o rejeito — melhor ainda: caneca reutilizável.',
+      fracao: 'reciclavel',
+      tema: 'Reciclável ♻️',
+      pergunta: 'Latinha de alumínio vazia vai para onde?',
+      alternativas: ['Reciclável ♻️', 'Orgânico 🍌', 'Rejeito ⚠️'],
+      correta: 0,
+      feedback: 'Isso! Alumínio recicla infinitas vezes e vira renda na cooperativa.',
     },
     {
       id: 2,
-      tema: 'Fase 2 — O Caminho da Coleta',
-      pergunta: 'De quanto em quanto tempo a coleta do Localiza Recicla passa na sede?',
-      alternativas: [
-        'Toda semana',
-        'A cada 15 dias',
-        'Uma vez por mês',
-      ],
+      fracao: 'reciclavel',
+      tema: 'Reciclável ♻️',
+      pergunta: 'Caixa de papelão seca e limpa é:',
+      alternativas: ['Rejeito', 'Reciclável', 'Orgânico'],
       correta: 1,
-      feedback: 'Quinzenal! Foram 68 coletas em três anos de programa.',
+      feedback: 'Papelão seco é reciclável. Molhado ou engordurado, vira rejeito.',
     },
     {
       id: 3,
-      tema: 'Fase 3 — O Galpão Beija-Flor',
-      pergunta: 'Para onde vai o dinheiro da venda do material reciclável coletado?',
-      alternativas: [
-        'Para o aterro sanitário',
-        'Para a renda dos cooperados da Beija-Flor',
-        'Para a prefeitura',
-      ],
+      fracao: 'reciclavel',
+      tema: 'Reciclável ♻️',
+      pergunta: 'Garrafa PET vazia, com a tampa:',
+      alternativas: ['Só sem tampa recicla', 'Pode ir com tampa no reciclável', 'É rejeito'],
       correta: 1,
-      feedback: 'Isso! 100% do material vira renda para os cooperados que fazem a triagem.',
+      feedback: 'Pode ir com tampa. O importante é estar vazia.',
     },
     {
       id: 4,
-      tema: 'Pilhas e baterias',
-      pergunta: 'Pilha usada vai para onde?',
-      alternativas: [
-        'No reciclável comum',
-        'No lixo orgânico',
-        'Em ponto de coleta especial',
-      ],
-      correta: 2,
-      feedback: 'Isso! Pilha vai para coleta especial, nunca no reciclável comum.',
-    },
-    {
-      id: 5,
-      tema: 'Vidro quebrado',
+      fracao: 'reciclavel',
+      tema: 'Reciclável ♻️ · Vidro',
       pergunta: 'Quebrou um copo de vidro. Qual a atitude certa?',
       alternativas: [
         'Jogar solto no reciclável',
@@ -188,8 +169,106 @@ window.GAME_CONFIG = {
       feedback: 'Vidro é 100% reciclável, mas precisa ir embalado para não machucar quem tria.',
     },
     {
+      id: 5,
+      fracao: 'reciclavel',
+      tema: 'Reciclável ♻️ · Programa Localiza',
+      pergunta: 'De quanto em quanto tempo a coleta do Localiza Recicla passa na sede?',
+      alternativas: ['Toda semana', 'A cada 15 dias', 'Uma vez por mês'],
+      correta: 1,
+      feedback: 'Quinzenal! Foram 68 coletas em três anos de programa.',
+    },
+    {
       id: 6,
-      tema: 'Papelão molhado',
+      fracao: 'reciclavel',
+      tema: 'Reciclável ♻️ · Cooperativa Beija-Flor',
+      pergunta: 'Para onde vai o dinheiro da venda do material reciclável coletado?',
+      alternativas: [
+        'Para o aterro sanitário',
+        'Para a renda dos cooperados da Beija-Flor',
+        'Para a prefeitura',
+      ],
+      correta: 1,
+      feedback: 'Isso! 100% do material vira renda para os cooperados que fazem a triagem.',
+    },
+    {
+      id: 7,
+      fracao: 'reciclavel',
+      tema: 'Reciclável ♻️ · 3 R',
+      pergunta: 'Na ordem dos 3 R, o que vem primeiro?',
+      alternativas: ['Reciclar', 'Reutilizar', 'Reduzir'],
+      correta: 2,
+      feedback: 'Reduzir, reutilizar e só então reciclar. Reciclar é o último passo, não o primeiro.',
+    },
+
+    // --- GRUPO ORGÂNICO ---
+    {
+      id: 8,
+      fracao: 'organico',
+      tema: 'Orgânico 🍌',
+      pergunta: 'Casca de banana e resto de fruta são:',
+      alternativas: ['Reciclável', 'Orgânico — viram compostagem', 'Rejeito perigoso'],
+      correta: 1,
+      feedback: 'Orgânico vira adubo na compostagem, não precisa ir para o aterro.',
+    },
+    {
+      id: 9,
+      fracao: 'organico',
+      tema: 'Orgânico 🍌',
+      pergunta: 'Borra de café e casca de ovo podem ir para:',
+      alternativas: ['Compostagem', 'Reciclável', 'Pia'],
+      correta: 0,
+      feedback: 'Isso! São orgânicos e alimentam a compostagem.',
+    },
+    {
+      id: 10,
+      fracao: 'organico',
+      tema: 'Orgânico 🍌 · Separação',
+      pergunta: 'Resto de comida misturado no saco de reciclável:',
+      alternativas: [
+        'Ajuda a reciclagem',
+        'Contamina o saco e pode mandar tudo para o aterro',
+        'Não faz diferença',
+      ],
+      correta: 1,
+      feedback: 'Orgânico tem lugar próprio. No reciclável, ele contamina o material seco.',
+    },
+
+    // --- GRUPO REJEITO ---
+    {
+      id: 11,
+      fracao: 'rejeito',
+      tema: 'Rejeito ⚠️',
+      pergunta: 'Guardanapo sujo de gordura é:',
+      alternativas: ['Reciclável', 'Orgânico', 'Rejeito'],
+      correta: 2,
+      feedback: 'Papel sujo não recicla nem composta bem: é rejeito.',
+    },
+    {
+      id: 12,
+      fracao: 'rejeito',
+      tema: 'Rejeito ⚠️',
+      pergunta: 'Copo descartável sujo de café vai para:',
+      alternativas: [
+        'Reciclável, porque é plástico',
+        'Rejeito, porque está contaminado',
+        'Orgânico',
+      ],
+      correta: 1,
+      feedback: 'Material sujo contamina o reciclável. Melhor ainda: caneca reutilizável.',
+    },
+    {
+      id: 13,
+      fracao: 'rejeito',
+      tema: 'Rejeito ⚠️ · Coleta Especial',
+      pergunta: 'Pilha e bateria usadas vão para:',
+      alternativas: ['Reciclável comum', 'Orgânico', 'Ponto de coleta especial'],
+      correta: 2,
+      feedback: 'Pilha tem metal perigoso: nunca no reciclável comum nem no rejeito de casa.',
+    },
+    {
+      id: 14,
+      fracao: 'rejeito',
+      tema: 'Rejeito ⚠️ · Papelão molhado',
       pergunta: 'Papelão encharcado de água ainda recicla?',
       alternativas: [
         'Sim, sem problema',
@@ -200,20 +279,9 @@ window.GAME_CONFIG = {
       feedback: 'Papel e papelão precisam estar secos. Molhou, virou rejeito.',
     },
     {
-      id: 7,
-      tema: 'Latinha',
-      pergunta: 'Antes de descartar a latinha de alumínio, o ideal é:',
-      alternativas: [
-        'Amassar e jogar no orgânico',
-        'Esvaziar e colocar no reciclável',
-        'Lavar com detergente e secar no sol',
-      ],
-      correta: 1,
-      feedback: 'Esvaziou, reciclável. Não precisa lavar — só não deixar resto dentro.',
-    },
-    {
-      id: 8,
-      tema: 'Óleo de cozinha',
+      id: 15,
+      fracao: 'rejeito',
+      tema: 'Rejeito ⚠️ · Óleo de cozinha',
       pergunta: 'Óleo de fritura usado deve ir:',
       alternativas: [
         'Na pia, com água quente',
@@ -224,20 +292,9 @@ window.GAME_CONFIG = {
       feedback: 'Óleo na pia contamina a água. Garrafa fechada e ponto de coleta!',
     },
     {
-      id: 9,
-      tema: 'Separação em casa',
-      pergunta: 'Qual é o mínimo para separar em casa e já ajudar muito?',
-      alternativas: [
-        'Separar por cor de lixeira, 5 sacos',
-        'Dois sacos: reciclável seco e o resto',
-        'Não separar, a cooperativa resolve',
-      ],
-      correta: 1,
-      feedback: 'Dois sacos já mudam o jogo: reciclável seco de um lado, resto do outro.',
-    },
-    {
-      id: 10,
-      tema: 'Eletrônicos',
+      id: 16,
+      fracao: 'rejeito',
+      tema: 'Rejeito ⚠️ · Eletrônicos',
       pergunta: 'Celular velho e carregador quebrado são:',
       alternativas: [
         'Reciclável comum',
@@ -247,82 +304,10 @@ window.GAME_CONFIG = {
       correta: 1,
       feedback: 'Eletrônico tem metal valioso e componente perigoso: coleta específica.',
     },
-    {
-      id: 11,
-      tema: 'Impressão',
-      pergunta: 'Antes de imprimir um documento no trabalho, a atitude mais sustentável é:',
-      alternativas: [
-        'Imprimir frente e verso sempre',
-        'Perguntar: precisa mesmo imprimir?',
-        'Imprimir em papel reciclado, várias cópias',
-      ],
-      correta: 1,
-      feedback: 'A folha mais sustentável é a que não foi impressa.',
-    },
-    {
-      id: 12,
-      tema: 'Contaminação',
-      pergunta: 'Um resto de comida dentro do saco de reciclável pode:',
-      alternativas: [
-        'Não fazer diferença',
-        'Contaminar o saco inteiro e mandar tudo para o aterro',
-        'Ajudar a compostagem',
-      ],
-      correta: 1,
-      feedback: 'Um item sujo pode condenar o saco todo. Reciclável vai seco e limpo de resto.',
-    },
-    {
-      id: 13,
-      tema: 'Garrafa PET',
-      pergunta: 'Garrafa PET vazia: tampa vai junto?',
-      alternativas: [
-        'Não, tampa é rejeito',
-        'Sim, pode ir com a tampa no reciclável',
-        'Só sem o rótulo',
-      ],
-      correta: 1,
-      feedback: 'Pode ir com tampa. O importante é estar vazia.',
-    },
-    {
-      id: 14,
-      tema: 'Consumo',
-      pergunta: 'Na ordem dos 3 R, o que vem primeiro?',
-      alternativas: [
-        'Reciclar',
-        'Reutilizar',
-        'Reduzir',
-      ],
-      correta: 2,
-      feedback: 'Reduzir, reutilizar e só então reciclar. Reciclar é o último passo, não o primeiro.',
-    },
-    {
-      id: 15,
-      tema: 'Orgânico',
-      pergunta: 'Casca de banana e resto de fruta são:',
-      alternativas: [
-        'Reciclável',
-        'Orgânico — viram compostagem',
-        'Rejeito perigoso',
-      ],
-      correta: 1,
-      feedback: 'Orgânico vira adubo na compostagem, não precisa ir para o aterro.',
-    },
-    {
-      id: 16,
-      tema: 'Descarte consciente',
-      pergunta: 'Qual destes NÃO é reciclável comum?',
-      alternativas: [
-        'Latinha de alumínio',
-        'Guardanapo sujo',
-        'Garrafa PET',
-      ],
-      correta: 1,
-      feedback: 'Guardanapo sujo é rejeito e contamina o papel reciclável.',
-    },
   ],
 
-  // Teto de pontos coletáveis por fase (anti-farm)
-  maxPhaseScore: 700,
+  // Teto de pontos coletáveis por fase (anti-farm calibrado para 20 pts reciclável / 10 pts orgânico + combo)
+  maxPhaseScore: 1100,
 
   // =========================================================================
   // BACKEND SUPABASE (Ranking online compartilhado + Admin protegido no servidor)
