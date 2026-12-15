@@ -27,18 +27,18 @@ window.GameBackend = (() => {
     if (!isConfigured()) {
       return {
         state: 'unconfigured',
-        message: 'Ranking online não conectado: configure o Supabase em config.js para compartilhar entre aparelhos.',
+        message: '🏆 Ranking compartilhado da semana em breve! Suas pontuações neste aparelho ficam salvas por enquanto.',
       };
     }
     if (lastConnectionState === 'error') {
       return {
         state: 'error',
-        message: lastErrorMessage || 'Falha ao conectar ao servidor do ranking online. Verifique a internet e tente novamente.',
+        message: lastErrorMessage || 'Não foi possível atualizar o ranking agora. Tente novamente em instantes.',
       };
     }
     return {
       state: 'online',
-      message: 'Conectado ao ranking online compartilhado (Supabase).',
+      message: 'Ranking oficial da semana conectado ao vivo.',
     };
   }
 

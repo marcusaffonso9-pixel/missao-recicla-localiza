@@ -1,7 +1,9 @@
 /**
- * Configuração central — Missão Recicla: Localiza Urbanismo (Rodada 7)
- * 3 frações (Reciclável, Orgânico, Rejeito), Super Pulo, Mapa etapa por etapa,
- * Chefão em 3 Atos (14 meios-pontos / 7 segmentos) e números oficiais 14/12/2026.
+ * Configuração central — Missão Recicla: Localiza Urbanismo (Rodada 8)
+ * Fases maiores (60/65/70s), Checkpoint na metade, curva de velocidade/dificuldade explícita,
+ * 3 frações (Reciclável +20, Orgânico +10 + Compostagem, Rejeito), Super Pulo,
+ * Chefão Cabo de Guerra (85s / 10 segmentos = 20 meios-pontos), fim de fase manual
+ * e números oficiais confirmados 14/12/2026.
  * NUNCA coloque senhas administrativas neste arquivo público (validação 100% no servidor).
  */
 window.GAME_CONFIG = {
@@ -51,12 +53,12 @@ window.GAME_CONFIG = {
   // =========================================================================
   impactFacts: [
     {
-      highlight: '68 COLETAS EM 3 ANOS',
-      text: 'Constância que transforma: foram 68 coletas registradas no Programa Localiza Recicla em três anos de parceria.',
+      highlight: '7.840,3 KG DESVIADOS DO ATERRO',
+      text: 'Foram 6.770,3 kg de recicláveis (+ 1.070 kg de pneus) = 7.840,3 kg desviados do aterro em 68 coletas!',
     },
     {
-      highlight: '7.840,3 KG DESVIADOS DO ATERRO',
-      text: 'Mais de 6,8 toneladas de recicláveis (6.770,3 kg) + 1.070 kg de pneus = 7.840,3 kg desviados do aterro!',
+      highlight: '68 COLETAS EM 3 ANOS',
+      text: 'Constância que transforma: foram 68 coletas registradas no Programa Localiza Recicla, somando 6.770,3 kg de recicláveis destinados à cooperativa.',
     },
     {
       highlight: '12,93 t DE CO₂e EVITADAS',
@@ -68,7 +70,7 @@ window.GAME_CONFIG = {
     },
     {
       highlight: 'R$ 1.354,06 À COOPERATIVA BEIJA-FLOR',
-      text: '100% dos recicláveis viram trabalho formalizado e renda estimada de R$ 1.354,06 para os cooperados da Cooperativa Beija-Flor.',
+      text: '100% dos 6.770,3 kg de recicláveis viraram trabalho formalizado e renda estimada de R$ 1.354,06 para os cooperados da Cooperativa Beija-Flor.',
     },
     {
       highlight: '19,3 ÁRVORES E SELO AMMA',
@@ -77,7 +79,7 @@ window.GAME_CONFIG = {
   ],
 
   // =========================================================================
-  // FASES DO JOGO (3 fases de 42-50s + Super Chefão 60s em 3 atos)
+  // FASES DO JOGO — Rodada 8: 60s / 65s / 70s com curva explícita + checkpoint na metade
   // =========================================================================
   phases: [
     {
@@ -85,42 +87,57 @@ window.GAME_CONFIG = {
       name: 'Fase 1: A Sede',
       location: 'Av. dos Alpes · Goiânia',
       theme: 'As 3 frações: reciclável, orgânico e rejeito',
-      durationSec: 42,
+      durationSec: 60,
       speed: 235,
+      speedMultStart: 1.00,
+      speedMultEnd: 1.25,
+      speedMultPostCp: 1.08,
+      hazardIntervalStart: 4.0,
+      hazardIntervalEnd: 2.5,
       bgType: 'sede',
       quizFraction: 'reciclavel',
-      subZones: ['Fachada da Sede', 'Calçada da Sede', 'Estação de Recicláveis'],
+      subZones: ['Fachada da Sede', 'Estação de Recicláveis', 'Pátio Interno & Convivência'],
     },
     {
       id: 2,
       name: 'Fase 2: O Caminho da Coleta',
       location: 'Trajeto quinzenal até o galpão',
-      theme: 'Logística quinzenal — 68 coletas em 3 anos',
-      durationSec: 46,
-      speed: 255,
+      theme: 'Logística quinzenal — 68 coletas e 6.770,3 kg recicláveis',
+      durationSec: 65,
+      speed: 235,
+      speedMultStart: 1.10,
+      speedMultEnd: 1.40,
+      speedMultPostCp: 1.16,
+      hazardIntervalStart: 3.5,
+      hazardIntervalEnd: 2.2,
       bgType: 'caminho',
       quizFraction: 'organico',
-      subZones: ['Avenida ao Entardecer', 'Rota da Coleta', 'Chegada do Caminhão'],
+      subZones: ['Av. dos Alpes', 'Ponto de Coleta do Bairro', 'Chegada à Cooperativa'],
     },
     {
       id: 3,
       name: 'Fase 3: O Galpão Beija-Flor',
       location: 'Cooperativa Beija-Flor',
       theme: 'Triagem, prensa e geração de renda',
-      durationSec: 50,
-      speed: 270,
+      durationSec: 70,
+      speed: 235,
+      speedMultStart: 1.20,
+      speedMultEnd: 1.55,
+      speedMultPostCp: 1.24,
+      hazardIntervalStart: 3.1,
+      hazardIntervalEnd: 2.05,
       bgType: 'galpao',
       quizFraction: 'rejeito',
-      subZones: ['Triagem & Esteira', 'Triagem de Fardos', 'Prensa & Expedição'],
+      subZones: ['Recepção & Pesagem', 'Triagem por Material', 'Prensa & Expedição', 'Expedição Final · Fardos Prontos'],
     },
   ],
 
   boss: {
     name: 'Super Chefão do Desperdício',
-    subtitle: 'Reciclável destrói o dobro! Capture e lance em 3 atos!',
-    durationSec: 60,
-    segments: 7,
-    maxHalfPoints: 14, // 7 segmentos x 2 meios-pontos cada
+    subtitle: 'Cabo de guerra! Reciclável encolhe o dobro — reduza a Montanha até caber no contêiner!',
+    durationSec: 85,
+    segments: 10,
+    maxHalfPoints: 20, // 10 segmentos x 2 meios-pontos cada
   },
 
   // =========================================================================
@@ -175,7 +192,7 @@ window.GAME_CONFIG = {
       pergunta: 'De quanto em quanto tempo a coleta do Localiza Recicla passa na sede?',
       alternativas: ['Toda semana', 'A cada 15 dias', 'Uma vez por mês'],
       correta: 1,
-      feedback: 'Quinzenal! Foram 68 coletas em três anos de programa.',
+      feedback: 'Quinzenal! Foram 68 coletas e 6.770,3 kg de recicláveis em três anos de programa.',
     },
     {
       id: 6,
@@ -188,7 +205,7 @@ window.GAME_CONFIG = {
         'Para a prefeitura',
       ],
       correta: 1,
-      feedback: 'Isso! 100% do material vira renda para os cooperados que fazem a triagem.',
+      feedback: 'Isso! 100% dos 6.770,3 kg de recicláveis viraram renda (R$ 1.354,06) para os cooperados.',
     },
     {
       id: 7,
@@ -306,8 +323,9 @@ window.GAME_CONFIG = {
     },
   ],
 
-  // Teto de pontos coletáveis por fase (anti-farm calibrado para 20 pts reciclável / 10 pts orgânico + combo)
-  maxPhaseScore: 1100,
+  // Meta diária e teto anti-farm calibrados para fases de 60/65/70s + Chefão 85s
+  dailyGoal: 1500,
+  maxPhaseScore: 1650,
 
   // =========================================================================
   // BACKEND SUPABASE (Ranking online compartilhado + Admin protegido no servidor)

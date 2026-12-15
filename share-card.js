@@ -227,16 +227,17 @@ window.ShareCard = (() => {
       badgeY += 68;
     }
 
-    if (score >= 800 || bossDefeated) {
+    const goal = (window.GAME_CONFIG && window.GAME_CONFIG.dailyGoal) || 1500;
+    if (score >= goal || bossDefeated) {
       ctx.fillStyle = '#16A34A';
       roundRect(ctx, cx - 350, badgeY, 700, 56, 28);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
-      const badgeTxt = bossDefeated && score >= 800
-        ? 'CHEFÃO CAPTURADO + META 800+ PTS!'
-        : score >= 800
-        ? 'META DO DIA BATIDA (800+ PTS)!'
+      const badgeTxt = bossDefeated && score >= goal
+        ? `CHEFÃO CAPTURADO + META ${goal}+ PTS!`
+        : score >= goal
+        ? `META DO DIA BATIDA (${goal}+ PTS)!`
         : 'SUPER CHEFÃO CAPTURADO NO CONTÊINER!';
       ctx.fillText(badgeTxt, cx, badgeY + 29);
     }
@@ -269,9 +270,9 @@ window.ShareCard = (() => {
     ctx.fillText('missao-recicla-localiza', 376, 1752);
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255, 253, 232, 0.88)';
-    ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Programa Localiza Recicla: 68 coletas · 7.840,3 kg desviados · Cooperativa Beija-Flor', cx, 1852);
+    ctx.fillStyle = 'rgba(255, 253, 232, 0.9)';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Localiza Recicla: 68 coletas · 7.840,3 kg desviados (6.770,3 kg recicláveis) · Beija-Flor', cx, 1852);
 
     const dataUrl = canvas.toDataURL('image/png');
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));

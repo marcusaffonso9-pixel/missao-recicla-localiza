@@ -172,6 +172,33 @@ window.SoundFX = (() => {
       tone(160, 0.24, 'sawtooth', 0.24, 0, 72);
       tone(110, 0.34, 'square', 0.18, 0.08, 55);
     },
+    bossGrow() {
+      // Estouro grave quando a Montanha cresce +8%
+      tone(125, 0.22, 'sawtooth', 0.24, 0, 180);
+      tone(88, 0.28, 'square', 0.18, 0.06, 62);
+    },
+    birdSave() {
+      // Trinado heroico do Beija-flor salvando o jogador do dano fatal!
+      tone(784, 0.07, 'sine', 0.2, 0, 1046);
+      tone(1046, 0.08, 'triangle', 0.2, 0.06, 1318);
+      tone(1318, 0.16, 'sine', 0.22, 0.13, 1760);
+    },
+    powerUpTier(level = 2) {
+      const base = level >= 3 ? 659.25 : 523.25;
+      tone(base, 0.09, 'triangle', 0.18, 0);
+      tone(base * 1.25, 0.1, 'triangle', 0.2, 0.07);
+      tone(base * 1.5, 0.18, 'triangle', 0.22, 0.14);
+    },
+    superThrow() {
+      // Super lançamento nível 3 (FORÇA TOTAL!)
+      tone(320, 0.14, 'sawtooth', 0.2, 0, 960);
+      tone(587.33, 0.16, 'triangle', 0.22, 0.05, 1318);
+      tone(880, 0.2, 'sine', 0.18, 0.12, 1760);
+    },
+    phaseReplay() {
+      tone(440, 0.08, 'triangle', 0.16, 0, 660);
+      tone(660, 0.12, 'triangle', 0.16, 0.06, 880);
+    },
     victory() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
       const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52, 0.64, 0.78];

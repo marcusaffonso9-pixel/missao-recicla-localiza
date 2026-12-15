@@ -23,7 +23,7 @@
         <p class="brand-sub">Localiza Urbanismo · 3 fases + Super Chefão</p>
       </div>
 
-      <div class="daily-goal-banner">🎯 Meta de hoje: <strong>800 pontos</strong> — você consegue bater?</div>
+      <div id="home-daily-goal" class="daily-goal-banner">🎯 Meta de hoje: <strong>1.500 pontos</strong> — você consegue bater?</div>
 
       <div class="hero-showcase">
         <img id="showcase-ze" alt="Avatar Coletor" />
@@ -32,7 +32,7 @@
       </div>
 
       <p style="text-align:center;font-size:0.9rem;color:#3E4F3B;line-height:1.45;margin:8px 0 4px;">
-        <strong>Você é o herói da coleta!</strong> Cadastre seu nome, escolha seu avatar e atravesse da Sede até o Galpão Beija-Flor para encarar o <strong>Super Chefão do Desperdício</strong>!
+        <strong>Você é o herói da coleta!</strong> Cadastre seu nome, escolha seu avatar e atravesse da Sede até o Galpão Beija-Flor com o <strong>Beija-flor guia</strong> para encarar o <strong>Super Chefão do Desperdício</strong>!
       </p>
 
       <div id="home-player-wrap" style="text-align:center;"></div>
@@ -113,7 +113,7 @@
         <div class="hero-card selected" data-hero="ze_coleta">
           <img id="card-img-ze" alt="Avatar Coletor" />
           <h3>Coletor</h3>
-          <p>Ágil na coleta e craque na separação!</p>
+          <p>Ágil na coleta e craque nas 3 frações!</p>
         </div>
         <div class="hero-card" data-hero="maria_latinha">
           <img id="card-img-maria" alt="Avatar Coletora" />
@@ -125,57 +125,51 @@
       <button id="btn-confirm-hero" class="btn btn-primary">CONFIRMAR AVATAR →</button>
     </section>
 
-    <!-- 4. COMO JOGAR + AS 3 FRAÇÕES + SUPER PULO -->
+    <!-- 4. COMO JOGAR CURTO — O ESSENCIAL (o resto é ensinado jogando em etapas pelo Beija-flor!) -->
     <section id="screen-howto" class="screen">
       <span class="pill indigo">COMO JOGAR</span>
-      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">3 FRAÇÕES + SUPER PULO!</h2>
+      <h2 style="font-size:1.85rem;color:#273E24;margin-top:6px;">O ESSENCIAL EM 5 SEGUNDOS</h2>
+      <p style="font-size:0.84rem;color:#4C5D49;margin:4px 0 8px;">
+        O <strong>Beija-flor guia</strong> ensina cada movimento na hora certa enquanto você joga!
+      </p>
       <div id="howto-hero-chip" style="text-align:left;"></div>
 
       <div class="howto-grid">
         <div class="howto-item">
           <div class="howto-icon">🚀</div>
-          <strong>PULAR / 2× SUPER PULO</strong>
-          <span>Toque <strong>2× em PULAR</strong> no ar para o Super Pulo! Segure <strong>ABAIXAR</strong> sob rejeitos altos.</span>
+          <strong>PULAR · 2× SUPER PULO</strong>
+          <span><strong>PULAR</strong> salta · <strong>2× no ar</strong> = Super Pulo · <strong>ABAIXAR</strong> passa sob rejeito alto.</span>
         </div>
         <div class="howto-item">
           <div class="howto-icon">♻️</div>
-          <strong>AS 3 FRAÇÕES</strong>
-          <span><strong>♻️ Dourado (+20)</strong> · <strong>🍌 Verde (+10)</strong> nunca machuca e ativa a Compostagem (3/3) · <strong>⚠️ Vermelho</strong> desvie!</span>
+          <strong>3 FRAÇÕES</strong>
+          <span><strong>♻️ Dourado (+20)</strong> · <strong>🍌 Verde (+10)</strong> ativa Compostagem · <strong>⚠️ Vermelho</strong> desvie!</span>
         </div>
         <div class="howto-item">
-          <div class="howto-icon">🎯</div>
-          <strong>CHEFÃO (3 ATOS)</strong>
-          <span>Capture itens e aperte <strong>LANÇAR</strong>! Reciclável destrói o dobro do orgânico!</span>
+          <div class="howto-icon">🐦</div>
+          <strong>GUIA &amp; CHEFÃO</strong>
+          <span>O Beija-flor aponta cada movimento e te salva <strong>1× por fase</strong>. No Chefão, capture e <strong>LANCE</strong>!</span>
         </div>
       </div>
 
-      <div class="scoring-card">
-        <strong>📊 COMO PONTUA</strong>
-        <ul>
-          <li><strong>♻️ Reciclável (+20)</strong> · <strong>🍌 Orgânico (+10)</strong> · 3 orgânicos = <strong>🌱 Compostagem Ativa (8s bolha verde + 2×)</strong></li>
-          <li><strong>★ Lata Dourada secreta (+100 + selo)</strong> · Combo <strong>2× → 3× → 4×</strong> · <strong>Quiz (1 de cada fração): +50 + até +30 rapidez</strong></li>
-          <li><strong>Super Chefão:</strong> ♻️ comum +50 / crítico +100 · 🍌 comum +25 / crítico +50 · Vitória +250 + 3/s</li>
-        </ul>
+      <div class="keyboard-hint" style="margin-top:8px;">
+        ⌨️ <strong>No computador:</strong> <strong>Espaço / ↑</strong> (2× = Super Pulo) · <strong>↓</strong> abaixar · <strong>Enter / F</strong> lançar no Chefão.
       </div>
 
-      <div class="keyboard-hint" style="margin-top:10px;">
-        ⌨️ <strong>No computador:</strong> <strong>Espaço/↑ (2× = Super Pulo)</strong> · <strong>↓</strong> segurar para abaixar · <strong>Enter/F</strong> lançar no Chefão.
-      </div>
-
-      <button id="btn-start-game" class="btn btn-primary" style="margin-top:14px;">VER MAPA E COMEÇAR! 🚀</button>
+      <button id="btn-start-game" class="btn btn-primary" style="margin-top:12px;">VER MAPA E COMEÇAR! 🚀</button>
     </section>
 
-    <!-- 4B. MAPA DE PROGRESSO QUE ATIVA ETAPA POR ETAPA (ESTILO MARIO WORLD) -->
+    <!-- 4B. MAPA DE PROGRESSO QUE ATIVA ETAPA POR ETAPA (SEM ROLAGEM MESMO EM 600px DE ALTURA!) -->
     <section id="screen-map" class="screen map-screen">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-        <span class="pill green" id="map-pill">MAPA DA MISSÃO</span>
+      <div class="map-top-bar">
+        <span class="pill green" id="map-pill">ETAPA 1 DE 4</span>
         <span id="map-score-pill" class="map-score-pill">0 PTS</span>
-        <span id="map-countdown" class="map-countdown">Toque para pular</span>
+        <span id="map-status-hint" class="map-countdown">Toque em Vamos lá quando quiser</span>
       </div>
-      <h2 id="map-title" style="font-size:1.65rem;color:#273E24;margin-bottom:4px;">PRÓXIMA: A SEDE LOCALIZA</h2>
+      <h2 id="map-title" class="map-title">PRÓXIMA: FASE 1 · A SEDE LOCALIZA</h2>
       <p id="map-sub" class="map-sub">Vença cada fase para desbloquear a próxima parada até o Chefão!</p>
 
-      <div id="map-board" class="map-board" title="Toque para avançar">
+      <div id="map-board" class="map-board" title="Mapa da missão">
         <img src="assets/bg/mapa_progresso.webp" alt="Mapa isométrico da rota da reciclagem" />
 
         <!-- Trilha SVG ligando as 4 etapas (acende progressivamente conforme desbloqueia!) -->
@@ -202,22 +196,25 @@
           <span class="map-lbl">Pátio do Chefão</span>
         </div>
 
-        <!-- Personagem + Beija-flor viajando sobre o mapa quando uma nova etapa ativa! -->
+        <!-- Personagem MAIOR + Beija-flor caminhando pela trilha acesa até o próximo nó! -->
         <div id="map-traveler" class="map-traveler" style="left:52%;top:86%;">
-          <img id="map-traveler-bird" class="map-bird-img" src="assets/bird/beijaflor_fly1.webp" alt="Beija-flor guia" />
           <img id="map-traveler-hero" class="map-hero-img" src="assets/heroes/ze_coleta_idle.webp" alt="Herói no mapa" />
+          <img id="map-traveler-bird" class="map-bird-img" src="assets/bird/beijaflor_fly1.webp" alt="Beija-flor guia" />
         </div>
       </div>
 
-      <button id="btn-map-go" class="btn btn-primary" style="margin-top:12px;">VAMOS LÁ! →</button>
+      <button id="btn-map-go" class="btn btn-primary map-go-btn">VAMOS LÁ! →</button>
     </section>
 
-    <!-- 5. TELA DO JOGO (HUD DAS 3 FRAÇÕES + MEDIDOR DE COMPOSTAGEM + CORAÇÃO ESCURO PERDIDO) -->
+    <!-- 5. TELA DO JOGO (RESPONSIVA SEM ROLAGEM EM NOTEBOOK 600px E CELULAR RETRATO/PAISAGEM!) -->
     <section id="screen-game" class="screen screen-wide">
       <div class="game-hud">
-        <div class="hud-group" style="gap:6px;">
+        <div class="hud-group" style="gap:5px;">
           <span id="hud-player-name" class="hud-player-pill"></span>
           <span id="hud-hearts" class="hud-hearts"></span>
+          <span id="hud-bird-save" class="hud-bird-save" title="Salvamento do Beija-flor disponível (1× por fase)">
+            <img src="assets/bird/beijaflor_fly1.webp" alt="Salvamento Beija-flor" />
+          </span>
           <span id="hud-score" class="hud-score">0 PTS</span>
           <span id="hud-fractions" class="hud-fractions">♻️ 0 · 🍌 0</span>
           <span id="hud-compost" class="hud-compost" title="Medidor de Compostagem (3 orgânicos = proteção 8s)">
@@ -230,8 +227,7 @@
         <div class="hud-bar-wrap">
           <div id="hud-bar-fill" class="hud-bar-fill"></div>
         </div>
-        <div class="hud-group" style="gap:5px;">
-          <button id="btn-skip-tut" class="hud-btn" style="display:none;background:var(--orange);">Pular ⏭</button>
+        <div class="hud-group" style="gap:4px;">
           <button id="btn-pause" class="hud-btn" title="Pausar" aria-label="Pausar">⏸</button>
           <button id="btn-mute" class="hud-btn" title="Som" aria-label="Som">🔊</button>
           <button id="btn-exit-game" class="hud-btn hud-btn-exit" title="Sair" aria-label="Sair">✕</button>
@@ -259,9 +255,8 @@
       </div>
     </section>
 
-    <!-- 6. RESULTADO DA SESSÃO (PÓDIO + PERSONAGEM COMEMORANDO + CARD STORY) -->
+    <!-- 6. RESULTADO DA SESSÃO (PÓDIO + FRAÇÕES SEPARADAS + CARD STORY + ZERO AVISO TÉCNICO!) -->
     <section id="screen-result" class="screen">
-      <!-- Pódio oficial com o personagem na pose de comemoração -->
       <div class="podium-hero-banner">
         <img class="podium-bg-img" src="assets/bg/podio.webp" alt="Pódio da vitória" />
         <img id="res-podium-hero" class="podium-hero-sprite" alt="Personagem comemorando no pódio" />
@@ -274,18 +269,23 @@
       </div>
       <p id="res-boss-msg" class="res-boss-msg" style="display:none;"></p>
       <div id="res-golden-badge" class="golden-can-banner" style="display:none;"></div>
-      <div id="res-backend-warn" class="backend-warn-box" style="display:none;"></div>
+      <div id="res-backend-note" class="friendly-info-box" style="display:none;"></div>
 
       <div id="res-daily-goal" class="daily-goal-banner" style="margin-top:10px;"></div>
 
-      <div class="stat-grid">
+      <!-- Frações rigorosamente separadas: Pontos · ♻️ Recicláveis · 🍌 Orgânicos · Quiz -->
+      <div class="stat-grid stat-grid-4">
         <div class="stat-box">
           <div id="res-score" class="num">0</div>
           <div class="lbl">Pontos</div>
         </div>
         <div class="stat-box">
-          <div id="res-items" class="num">0</div>
-          <div class="lbl">Recicláveis</div>
+          <div id="res-recyclables" class="num">0</div>
+          <div class="lbl">♻️ Recicláveis</div>
+        </div>
+        <div class="stat-box">
+          <div id="res-organics" class="num" style="color:#16A34A;">0</div>
+          <div class="lbl">🍌 Orgânicos</div>
         </div>
         <div class="stat-box">
           <div id="res-quiz" class="num">0/3</div>
@@ -294,9 +294,12 @@
       </div>
 
       <div id="res-coleta" class="coleta-badge">Você fez a coleta nº 1 de 68!</div>
+      <div class="impact-official-strip">
+        ♻️ <strong>6.770,3 kg recicláveis</strong> + 1.070 kg pneus = <strong>7.840,3 kg desviados</strong> · <strong>12,93 t CO₂e</strong> · <strong>41.021 kWh</strong> · <strong>R$ 1.354,06</strong> à Beija-Flor
+      </div>
 
       <div class="fact-card">
-        <h3 id="res-fact-title">68 COLETAS EM 3 ANOS</h3>
+        <h3 id="res-fact-title">7.840,3 KG DESVIADOS DO ATERRO</h3>
         <p id="res-fact-text"></p>
       </div>
 
@@ -333,7 +336,7 @@
         </div>
       </div>
 
-      <div id="rank-backend-alert" class="backend-warn-box" style="display:none;"></div>
+      <div id="rank-backend-alert" class="friendly-info-box" style="display:none;"></div>
 
       <div class="tabs">
         <button class="tab-btn active" data-tab="general">Geral (Top 10)</button>
@@ -350,7 +353,7 @@
       </div>
     </section>
 
-    <!-- 8. TELA FINAL (CONVITE + QR CODE) -->
+    <!-- 8. TELA FINAL (CONVITE + QR CODE + TODOS OS NÚMEROS OFICIAIS INCLUINDO 6.770,3 KG) -->
     <section id="screen-final" class="screen">
       <span class="pill indigo">OS NÚMEROS REAIS VÊM AÍ</span>
       <h2 style="font-size:2.1rem;color:#273E24;margin-top:8px;">VOCÊS JOGARAM. O PLANETA PONTUOU!</h2>
@@ -358,7 +361,7 @@
       <div class="fact-card" style="background:#273E24;">
         <h3>APRESENTAÇÃO DE IMPACTO — LOCALIZA RECICLA</h3>
         <p>
-          O ranking da semana será revelado na nossa grande apresentação de resultados! Vamos celebrar o Top 5, a área campeã e todos os números reais dos últimos 3 anos (<strong>68 coletas</strong>, <strong>7.840,3 kg desviados</strong>, <strong>12,93 t CO₂e</strong>, <strong>41.021 kWh</strong> e <strong>R$ 1.354,06</strong> à <strong>Cooperativa Beija-Flor</strong>).
+          O ranking da semana será revelado na nossa grande apresentação de resultados! Vamos celebrar o Top 5, a área campeã e todos os números reais dos últimos 3 anos: <strong>68 coletas</strong>, <strong>7.840,3 kg desviados</strong> (<strong>6.770,3 kg de recicláveis</strong> + 1.070 kg de pneus), <strong>12,93 t CO₂e</strong> (<strong>19,3 árvores</strong>), <strong>41.021 kWh</strong> (~<strong>273 residências</strong>) e <strong>R$ 1.354,06</strong> à <strong>Cooperativa Beija-Flor</strong>.
         </p>
       </div>
 
@@ -383,7 +386,7 @@
         <form id="form-admin-login">
           <div class="field">
             <label for="input-admin-pass">Senha administrativa (validada no servidor)</label>
-            <input id="input-admin-pass" type="password" placeholder="Digite a senha configurada no Supabase" required />
+            <input id="input-admin-pass" type="password" placeholder="Digite a senha administrativa" required />
           </div>
           <p id="admin-pass-error" style="color:#DC2626;font-weight:700;font-size:0.85rem;"></p>
           <button type="submit" id="btn-admin-login-submit" class="btn btn-indigo">ENTRAR NO ADMIN</button>
@@ -472,29 +475,29 @@
     </div>
   </div>
 
-  <!-- OVERLAY DE FASE SUPERADA -->
+  <!-- OVERLAY DE RESULTADO DA FASE (FIM DE FASE MANUAL: REPLAY SEM FARM OU AVANÇAR!) -->
   <div id="overlay-phase-clear" class="overlay">
     <div class="quiz-card phase-clear-card">
       <div class="phase-clear-top">
         <img id="pc-hero-img" class="pc-hero-img" alt="Avatar comemorando" />
         <div>
-          <span class="pill">🎉 FASE SUPERADA!</span>
+          <span id="pc-pill" class="pill">🎉 FASE SUPERADA!</span>
           <h2 id="pc-phase-name">FASE 1 CONCLUÍDA</h2>
-          <p id="pc-subtitle" style="margin:4px 0 0;font-size:0.86rem;color:#41543E;font-weight:700;">
-            Confira os recicláveis coletados nesta etapa:
-          </p>
+          <div id="pc-stars-row" class="pc-stars-row">⭐⭐⭐</div>
+          <p id="pc-subtitle" style="margin:2px 0 0;font-size:0.82rem;color:#41543E;font-weight:700;"></p>
         </div>
       </div>
 
+      <div id="pc-golden-pill" class="pc-golden-pill"></div>
       <div id="pc-items-grid" class="pc-items-grid"></div>
 
       <div class="pc-totals">
         <div>
-          <span>Itens na fase</span>
-          <strong id="pc-total-items">0</strong>
+          <span>♻️ Recicl. · 🍌 Org.</span>
+          <strong id="pc-total-items">0 · 0</strong>
         </div>
         <div>
-          <span>Pontos na fase</span>
+          <span>Melhor na fase</span>
           <strong id="pc-phase-pts" style="color:var(--orange);">+0</strong>
         </div>
         <div>
@@ -503,9 +506,10 @@
         </div>
       </div>
 
-      <button id="btn-pc-to-quiz" class="btn btn-primary" style="margin-top:14px;">
-        RESPONDER QUIZ DA FASE →
-      </button>
+      <div id="pc-manual-actions" class="btn-stack" style="margin-top:12px;gap:8px;">
+        <button id="btn-pc-advance" class="btn btn-primary">AVANÇAR PARA A PRÓXIMA →</button>
+        <button id="btn-pc-replay" class="btn btn-secondary" style="font-size:1.05rem;">🔄 JOGAR NOVAMENTE A FASE</button>
+      </div>
     </div>
   </div>
 
@@ -525,7 +529,7 @@
       <div id="quiz-options" class="quiz-options"></div>
       <div id="quiz-feedback" class="quiz-feedback"></div>
       <div style="margin-top:14px;">
-        <button id="btn-quiz-next" class="btn btn-primary" style="display:none;">CONTINUAR →</button>
+        <button id="btn-quiz-next" class="btn btn-primary" style="display:none;">VER RESULTADO DA FASE →</button>
       </div>
     </div>
   </div>
