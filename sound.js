@@ -199,6 +199,31 @@ window.SoundFX = (() => {
       tone(440, 0.08, 'triangle', 0.16, 0, 660);
       tone(660, 0.12, 'triangle', 0.16, 0.06, 880);
     },
+    truckAlert() {
+      // Alerta curto de curva / freio / lombada no caminhão
+      tone(520, 0.09, 'square', 0.13, 0, 640);
+      tone(640, 0.12, 'triangle', 0.16, 0.11, 520);
+    },
+    sortCorrect(streak = 0) {
+      const boost = Math.min(streak, 10) * 35;
+      tone(680 + boost, 0.07, 'triangle', 0.16, 0, 920 + boost);
+      tone(980 + boost, 0.11, 'sine', 0.16, 0.05);
+    },
+    sortRetry() {
+      tone(290, 0.11, 'triangle', 0.15, 0, 210);
+    },
+    shieldClang() {
+      // Som metálico/abafado quando acerta o Escudo de Saco do Chefão
+      tone(220, 0.12, 'square', 0.16, 0, 140);
+      tone(340, 0.09, 'triangle', 0.12, 0.04, 180);
+    },
+    slipPuddle() {
+      tone(460, 0.14, 'sine', 0.15, 0, 190);
+    },
+    bossRainWarning() {
+      tone(310, 0.12, 'sawtooth', 0.16, 0, 220);
+      tone(280, 0.12, 'sawtooth', 0.16, 0.14, 190);
+    },
     victory() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
       const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52, 0.64, 0.78];

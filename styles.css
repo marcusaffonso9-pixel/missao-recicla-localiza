@@ -1979,5 +1979,152 @@ h1, h2, h3, .display {
   overflow-y: auto;
 }
 
+/* =========================================================================
+ * RODADA 9: Mapa 5 nós com rótulo narrativo, 3 baias de triagem e carregamento
+ * ========================================================================= */
+.map-tag {
+  margin-top: 1px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #273E24;
+  background: rgba(255, 253, 232, 0.92);
+  padding: 1px 5px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.map-node.locked .map-tag {
+  background: rgba(226, 232, 240, 0.82);
+  color: #475569;
+}
+
+.map-node.current .map-tag {
+  background: var(--lime);
+  color: var(--green-dark);
+}
+
+/* 3 baias grandes de Triagem na Esteira (Fase 3) */
+.sort-controls {
+  gap: 7px;
+}
+
+.sort-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 6px;
+}
+
+.sort-btn.sort-rec {
+  background: linear-gradient(180deg, #FA551D, #D6410E);
+  border-color: #FACC15;
+  color: var(--cream);
+}
+
+.sort-btn.sort-org {
+  background: linear-gradient(180deg, #16A34A, #15803D);
+  border-color: #86EFAC;
+  color: var(--cream);
+}
+
+.sort-btn.sort-rej {
+  background: linear-gradient(180deg, #DC2626, #991B1B);
+  border-color: #FCA5A5;
+  color: var(--cream);
+}
+
+#screen-game .sort-btn .touch-main {
+  font-size: 1.04rem;
+}
+
+#screen-game .sort-btn .touch-sub {
+  font-size: 0.64rem;
+}
+
+@media (max-width: 480px) {
+  .sort-controls { gap: 5px; }
+  #screen-game .sort-btn { padding: 8px 3px; }
+  #screen-game .sort-btn .touch-main { font-size: 0.72rem; letter-spacing: 0; white-space: nowrap; }
+  #screen-game .sort-btn .touch-sub { font-size: 0.54rem; }
+}
+
+/* Transição curta "CARREGANDO O CAMINHÃO!" entre Fase 2A e 2B */
+.truck-load-stage {
+  position: relative;
+  height: 156px;
+  background: linear-gradient(180deg, #93C5FD 0%, #FDE68A 66%, #475569 66%, #26303D 100%);
+  border-radius: 16px;
+  border: 3px solid var(--green-dark);
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.truck-load-hero {
+  position: absolute;
+  left: 16%;
+  bottom: 24px;
+  height: 92px;
+  width: auto;
+  object-fit: contain;
+  animation: tossBody 0.55s ease-in-out infinite alternate;
+}
+
+.truck-load-truck {
+  position: absolute;
+  right: 6%;
+  bottom: 22px;
+  height: 102px;
+  width: auto;
+  object-fit: contain;
+}
+
+.truck-load-bag {
+  position: absolute;
+  left: 28%;
+  bottom: 62px;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  animation: flyBagIntoTruck 0.85s ease-in-out infinite;
+}
+
+.truck-load-bag.bag-2 {
+  animation-delay: 0.42s;
+}
+
+@keyframes tossBody {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-6px) rotate(6deg); }
+}
+
+@keyframes flyBagIntoTruck {
+  0% { transform: translate(0, 0) scale(0.85) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  50% { transform: translate(92px, -48px) scale(1.08) rotate(140deg); opacity: 1; }
+  90% { transform: translate(175px, -8px) scale(0.72) rotate(280deg); opacity: 0.9; }
+  100% { transform: translate(185px, 0) scale(0.5) rotate(320deg); opacity: 0; }
+}
+
+.truck-load-counts {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0 4px;
+}
+
+.truck-load-pill {
+  background: #EEF2D5;
+  border: 2px solid var(--green-dark);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--green-dark);
+}
+
+
 
 

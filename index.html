@@ -20,10 +20,10 @@
       <div class="brand-header">
         <span id="secret-admin-pill" class="pill" style="cursor:default;user-select:none;">LOCALIZA RECICLA · CICLOTRASH</span>
         <h1>MISSÃO <span>RECICLA</span></h1>
-        <p class="brand-sub">Localiza Urbanismo · 3 fases + Super Chefão</p>
+        <p class="brand-sub">Localiza Urbanismo · 4 fases + Super Chefão</p>
       </div>
 
-      <div id="home-daily-goal" class="daily-goal-banner">🎯 Meta de hoje: <strong>1.500 pontos</strong> — você consegue bater?</div>
+      <div id="home-daily-goal" class="daily-goal-banner">🎯 Meta de hoje: <strong>1.800 pontos</strong> — você consegue bater?</div>
 
       <div class="hero-showcase">
         <img id="showcase-ze" alt="Avatar Coletor" />
@@ -32,7 +32,7 @@
       </div>
 
       <p style="text-align:center;font-size:0.9rem;color:#3E4F3B;line-height:1.45;margin:8px 0 4px;">
-        <strong>Você é o herói da coleta!</strong> Cadastre seu nome, escolha seu avatar e atravesse da Sede até o Galpão Beija-Flor com o <strong>Beija-flor guia</strong> para encarar o <strong>Super Chefão do Desperdício</strong>!
+        <strong>Você é o herói da coleta!</strong> Viva a trajetória completa do resíduo — Sede, Rua, Caminhão e Triagem na Cooperativa Beija-Flor — até encarar o <strong>Super Chefão do Desperdício</strong>!
       </p>
 
       <div id="home-player-wrap" style="text-align:center;"></div>
@@ -113,12 +113,12 @@
         <div class="hero-card selected" data-hero="ze_coleta">
           <img id="card-img-ze" alt="Avatar Coletor" />
           <h3>Coletor</h3>
-          <p>Ágil na coleta e craque nas 3 frações!</p>
+          <p>Ágil na coleta, no transporte e na triagem!</p>
         </div>
         <div class="hero-card" data-hero="maria_latinha">
           <img id="card-img-maria" alt="Avatar Coletora" />
           <h3>Coletora</h3>
-          <p>Olho vivo para nenhum reciclável escapar!</p>
+          <p>Olho vivo nas 3 frações da Sede até o Galpão!</p>
         </div>
       </div>
 
@@ -130,7 +130,7 @@
       <span class="pill indigo">COMO JOGAR</span>
       <h2 style="font-size:1.85rem;color:#273E24;margin-top:6px;">O ESSENCIAL EM 5 SEGUNDOS</h2>
       <p style="font-size:0.84rem;color:#4C5D49;margin:4px 0 8px;">
-        O <strong>Beija-flor guia</strong> ensina cada movimento na hora certa enquanto você joga!
+        O <strong>Beija-flor guia</strong> ensina cada obstáculo e movimento na hora certa!
       </p>
       <div id="howto-hero-chip" style="text-align:left;"></div>
 
@@ -138,72 +138,82 @@
         <div class="howto-item">
           <div class="howto-icon">🚀</div>
           <strong>PULAR · 2× SUPER PULO</strong>
-          <span><strong>PULAR</strong> salta · <strong>2× no ar</strong> = Super Pulo · <strong>ABAIXAR</strong> passa sob rejeito alto.</span>
+          <span><strong>PULAR</strong> salta obstáculos · <strong>2× no ar</strong> = Super Pulo · <strong>ABAIXAR</strong> passa por baixo.</span>
         </div>
         <div class="howto-item">
           <div class="howto-icon">♻️</div>
-          <strong>3 FRAÇÕES</strong>
-          <span><strong>♻️ Dourado (+20)</strong> · <strong>🍌 Verde (+10)</strong> ativa Compostagem · <strong>⚠️ Vermelho</strong> desvie!</span>
+          <strong>3 FRAÇÕES &amp; TRIAGEM</strong>
+          <span><strong>♻️ Dourado (+20)</strong> · <strong>🍌 Verde (+10)</strong> Compostagem · <strong>⚠️ Vermelho</strong> desvie · Na cooperativa, triagem na esteira!</span>
         </div>
         <div class="howto-item">
           <div class="howto-icon">🐦</div>
           <strong>GUIA &amp; CHEFÃO</strong>
-          <span>O Beija-flor aponta cada movimento e te salva <strong>1× por fase</strong>. No Chefão, capture e <strong>LANCE</strong>!</span>
+          <span>O Beija-flor aponta cada desafio e te salva <strong>1× por fase</strong>. No Chefão, capture e <strong>LANCE</strong>!</span>
         </div>
       </div>
 
       <div class="keyboard-hint" style="margin-top:8px;">
-        ⌨️ <strong>No computador:</strong> <strong>Espaço / ↑</strong> (2× = Super Pulo) · <strong>↓</strong> abaixar · <strong>Enter / F</strong> lançar no Chefão.
+        ⌨️ <strong>No computador:</strong> <strong>Espaço / ↑</strong> (2× = Super Pulo) · <strong>↓</strong> abaixar · <strong>Enter / F</strong> lançar · <strong>1 / 2 / 3</strong> triagem.
       </div>
 
       <button id="btn-start-game" class="btn btn-primary" style="margin-top:12px;">VER MAPA E COMEÇAR! 🚀</button>
     </section>
 
-    <!-- 4B. MAPA DE PROGRESSO QUE ATIVA ETAPA POR ETAPA (SEM ROLAGEM MESMO EM 600px DE ALTURA!) -->
+    <!-- 4B. MAPA DE PROGRESSO COM 5 NÓS DA TRAJETÓRIA DO RESÍDUO (SEM ROLAGEM MESMO EM 600px!) -->
     <section id="screen-map" class="screen map-screen">
       <div class="map-top-bar">
-        <span class="pill green" id="map-pill">ETAPA 1 DE 4</span>
+        <span class="pill green" id="map-pill">ETAPA 1 DE 5</span>
         <span id="map-score-pill" class="map-score-pill">0 PTS</span>
-        <span id="map-status-hint" class="map-countdown">Toque em Vamos lá quando quiser</span>
+        <span id="map-status-hint" class="map-countdown">Toque abaixo para iniciar</span>
       </div>
-      <h2 id="map-title" class="map-title">PRÓXIMA: FASE 1 · A SEDE LOCALIZA</h2>
-      <p id="map-sub" class="map-sub">Vença cada fase para desbloquear a próxima parada até o Chefão!</p>
+      <h2 id="map-title" class="map-title">PRÓXIMA: COLETA INTERNA — A SEDE</h2>
+      <p id="map-sub" class="map-sub">Siga a trajetória do resíduo: coleta interna → rua → caminhão → triagem → destino certo!</p>
 
-      <div id="map-board" class="map-board" title="Mapa da missão">
+      <div id="map-board" class="map-board" title="Mapa da trajetória do resíduo">
         <img src="assets/bg/mapa_progresso.webp" alt="Mapa isométrico da rota da reciclagem" />
 
-        <!-- Trilha SVG ligando as 4 etapas (acende progressivamente conforme desbloqueia!) -->
+        <!-- 4 segmentos SVG ligando os 5 nós da trajetória! -->
         <svg class="map-paths" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <path id="map-path-0" class="map-path-seg" d="M 52 86 Q 40 79 31 70" />
-          <path id="map-path-1" class="map-path-seg" d="M 31 70 Q 48 64 61 57" />
-          <path id="map-path-2" class="map-path-seg" d="M 61 57 Q 48 50 35 43" />
+          <path id="map-path-0" class="map-path-seg" d="M 55 87 Q 41 81 26 74" />
+          <path id="map-path-1" class="map-path-seg" d="M 26 74 Q 38 69 50 65" />
+          <path id="map-path-2" class="map-path-seg" d="M 50 65 Q 61 61 70 55" />
+          <path id="map-path-3" class="map-path-seg" d="M 70 55 Q 52 48 35 41" />
         </svg>
 
-        <div class="map-node" data-stage="0" style="left:52%;top:86%;">
-          <span class="map-dot">1</span>
-          <span class="map-lbl">A Sede</span>
+        <div class="map-node" data-stage="0" style="left:55%;top:87%;">
+          <span class="map-dot">🏢</span>
+          <span class="map-lbl">Sede</span>
+          <span class="map-tag">coleta interna</span>
         </div>
-        <div class="map-node locked" data-stage="1" style="left:31%;top:70%;">
+        <div class="map-node locked" data-stage="1" style="left:26%;top:74%;">
           <span class="map-dot">🔒</span>
-          <span class="map-lbl">Caminho da Coleta</span>
+          <span class="map-lbl">Rua</span>
+          <span class="map-tag">coleta externa</span>
         </div>
-        <div class="map-node locked" data-stage="2" style="left:61%;top:57%;">
+        <div class="map-node locked" data-stage="2" style="left:50%;top:65%;">
           <span class="map-dot">🔒</span>
-          <span class="map-lbl">Galpão Beija-Flor</span>
+          <span class="map-lbl">Caminhão</span>
+          <span class="map-tag">transporte</span>
         </div>
-        <div class="map-node boss-node locked" data-stage="3" style="left:35%;top:43%;">
+        <div class="map-node locked" data-stage="3" style="left:70%;top:55%;">
           <span class="map-dot">🔒</span>
-          <span class="map-lbl">Pátio do Chefão</span>
+          <span class="map-lbl">Cooperativa</span>
+          <span class="map-tag">triagem</span>
+        </div>
+        <div class="map-node boss-node locked" data-stage="4" style="left:35%;top:41%;">
+          <span class="map-dot">🔒</span>
+          <span class="map-lbl">Chefão</span>
+          <span class="map-tag">destino certo!</span>
         </div>
 
         <!-- Personagem MAIOR + Beija-flor caminhando pela trilha acesa até o próximo nó! -->
-        <div id="map-traveler" class="map-traveler" style="left:52%;top:86%;">
+        <div id="map-traveler" class="map-traveler" style="left:55%;top:87%;">
           <img id="map-traveler-hero" class="map-hero-img" src="assets/heroes/ze_coleta_idle.webp" alt="Herói no mapa" />
           <img id="map-traveler-bird" class="map-bird-img" src="assets/bird/beijaflor_fly1.webp" alt="Beija-flor guia" />
         </div>
       </div>
 
-      <button id="btn-map-go" class="btn btn-primary map-go-btn">VAMOS LÁ! →</button>
+      <button id="btn-map-go" class="btn btn-primary map-go-btn">INICIAR ETAPA 1 →</button>
     </section>
 
     <!-- 5. TELA DO JOGO (RESPONSIVA SEM ROLAGEM EM NOTEBOOK 600px E CELULAR RETRATO/PAISAGEM!) -->
@@ -238,8 +248,8 @@
         <canvas id="game-canvas"></canvas>
       </div>
 
-      <!-- Controles: nas fases = ABAIXAR + PULAR (2x = Super Pulo); no Chefão = LANÇAR + PULAR -->
-      <div class="touch-controls">
+      <!-- Controles normais (Fases = ABAIXAR + PULAR; Chefão = LANÇAR + PULAR) -->
+      <div id="runner-controls" class="touch-controls">
         <button id="btn-touch-duck" class="touch-btn">
           <span class="touch-main">⬇ ABAIXAR</span>
           <span class="touch-sub">SEGURE OU DESLIZE</span>
@@ -251,6 +261,22 @@
         <button id="btn-touch-jump" class="touch-btn jump">
           <span class="touch-main">⬆ PULAR</span>
           <span class="touch-sub">2× NO AR = SUPER PULO!</span>
+        </button>
+      </div>
+
+      <!-- Controles de TRIAGEM NA ESTEIRA (Fase 3 central: 3 baias grandes tocáveis!) -->
+      <div id="sort-controls" class="touch-controls sort-controls" style="display:none;">
+        <button id="btn-sort-reciclavel" class="touch-btn sort-btn sort-rec">
+          <span class="touch-main">♻️ RECICLÁVEL</span>
+          <span class="touch-sub">ANEL DOURADO (1)</span>
+        </button>
+        <button id="btn-sort-organico" class="touch-btn sort-btn sort-org">
+          <span class="touch-main">🍌 COMPOSTAGEM</span>
+          <span class="touch-sub">ANEL VERDE (2)</span>
+        </button>
+        <button id="btn-sort-rejeito" class="touch-btn sort-btn sort-rej">
+          <span class="touch-main">🗑️ REJEITO</span>
+          <span class="touch-sub">HALO VERMELHO (3)</span>
         </button>
       </div>
     </section>
@@ -531,6 +557,33 @@
       <div style="margin-top:14px;">
         <button id="btn-quiz-next" class="btn btn-primary" style="display:none;">VER RESULTADO DA FASE →</button>
       </div>
+    </div>
+  </div>
+
+  <!-- TRANSIÇÃO CURTA ENTRE FASE 2A E 2B: CARREGANDO O CAMINHÃO! (SEM QUIZ) -->
+  <div id="overlay-truck-loading" class="overlay">
+    <div class="quiz-card" style="max-width:460px;text-align:center;border-color:var(--lime);">
+      <span class="pill">🚛 TRANSPORTE · COLETA EXTERNA → CAMINHÃO</span>
+      <h2 style="margin-top:8px;">CARREGANDO O CAMINHÃO!</h2>
+      <p style="font-size:0.86rem;color:#41543E;margin:4px 0 8px;font-weight:700;">
+        Os materiais coletados na Sede e na Rua estão entrando no baú rumo à Cooperativa Beija-Flor!
+      </p>
+
+      <div class="truck-load-stage">
+        <img id="tl-hero-img" class="truck-load-hero" src="assets/heroes/ze_coleta_throw.webp" alt="Herói carregando o caminhão" />
+        <img class="truck-load-bag" src="assets/items/latinha.webp" alt="Reciclável indo para o baú" />
+        <img class="truck-load-bag bag-2" src="assets/organics/banana.webp" alt="Orgânico indo para o balde" />
+        <img class="truck-load-truck" src="assets/props/caminhao.webp" alt="Caminhão de coleta" />
+      </div>
+
+      <div class="truck-load-counts">
+        <span id="tl-rec-count" class="truck-load-pill">♻️ 0 recicláveis no baú</span>
+        <span id="tl-org-count" class="truck-load-pill">🍌 0 orgânicos</span>
+      </div>
+
+      <button id="btn-truck-loading-go" class="btn btn-primary" style="margin-top:12px;">
+        SUBIR NO CAMINHÃO (FASE 2B) →
+      </button>
     </div>
   </div>
 

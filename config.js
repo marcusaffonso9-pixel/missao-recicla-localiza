@@ -1,10 +1,8 @@
 /**
- * Configuração central — Missão Recicla: Localiza Urbanismo (Rodada 8)
- * Fases maiores (60/65/70s), Checkpoint na metade, curva de velocidade/dificuldade explícita,
- * 3 frações (Reciclável +20, Orgânico +10 + Compostagem, Rejeito), Super Pulo,
- * Chefão Cabo de Guerra (85s / 10 segmentos = 20 meios-pontos), fim de fase manual
- * e números oficiais confirmados 14/12/2026.
- * NUNCA coloque senhas administrativas neste arquivo público (validação 100% no servidor).
+ * Configuração central — Missão Recicla: Localiza Urbanismo (Rodada 9)
+ * Trajetória completa do resíduo: 4 fases (50/45/45/55s) + Super Chefão (100s / 14 segmentos = 28 meios-pontos)
+ * Coleta Interna (Sede) -> Coleta Externa (Rua) -> Transporte (Dentro do Caminhão) -> Triagem (Galpão Beija-Flor) -> Chefão!
+ * Números oficiais 14/12/2026 preservados integralmente. ZERO senhas neste arquivo público.
  */
 window.GAME_CONFIG = {
   title: 'Missão Recicla: Localiza Urbanismo',
@@ -34,13 +32,13 @@ window.GAME_CONFIG = {
       id: 'ze_coleta',
       name: 'Coletor',
       role: 'Coletor',
-      tagline: 'Ágil na coleta e craque nas 3 frações!',
+      tagline: 'Ágil na coleta, no transporte e na triagem!',
     },
     maria_latinha: {
       id: 'maria_latinha',
       name: 'Coletora',
       role: 'Coletora',
-      tagline: 'Olho vivo para nenhum reciclável ou orgânico escapar!',
+      tagline: 'Olho vivo nas 3 frações da Sede até o Galpão!',
     },
   },
 
@@ -79,69 +77,106 @@ window.GAME_CONFIG = {
   ],
 
   // =========================================================================
-  // FASES DO JOGO — Rodada 8: 60s / 65s / 70s com curva explícita + checkpoint na metade
+  // NOVA ESTRUTURA — 4 FASES (50/45/45/55s) + CHEFÃO (100s) ≈ 5min30–6min
+  // Quiz: após F1 (Reciclável), após F2B (Orgânico), após F3 (Rejeito).
+  // Entre F2A e F2B: transição "CARREGANDO O CAMINHÃO!" (sem quiz).
   // =========================================================================
   phases: [
     {
-      id: 1,
-      name: 'Fase 1: A Sede',
+      id: '1',
+      code: '1',
+      name: 'Fase 1: Coleta Interna — A Sede',
+      shortName: 'A Sede',
+      narrativeTag: 'coleta interna',
       location: 'Av. dos Alpes · Goiânia',
-      theme: 'As 3 frações: reciclável, orgânico e rejeito',
-      durationSec: 60,
+      theme: 'Coleta interna e separação das 3 frações',
+      durationSec: 50,
       speed: 235,
       speedMultStart: 1.00,
       speedMultEnd: 1.25,
       speedMultPostCp: 1.08,
-      hazardIntervalStart: 4.0,
-      hazardIntervalEnd: 2.5,
+      hazardIntervalStart: 3.4,
+      hazardIntervalEnd: 2.1,
       bgType: 'sede',
+      hasQuizAfter: true,
       quizFraction: 'reciclavel',
-      subZones: ['Fachada da Sede', 'Estação de Recicláveis', 'Pátio Interno & Convivência'],
+      subZones: ['Fachada da Sede', 'Estação de Recicláveis', 'Pátio Interno'],
     },
     {
-      id: 2,
-      name: 'Fase 2: O Caminho da Coleta',
-      location: 'Trajeto quinzenal até o galpão',
+      id: '2A',
+      code: '2A',
+      name: 'Fase 2A: Coleta Externa — A Rua',
+      shortName: 'A Rua',
+      narrativeTag: 'coleta externa',
+      location: 'Av. dos Alpes · Ponto de Coleta',
       theme: 'Logística quinzenal — 68 coletas e 6.770,3 kg recicláveis',
-      durationSec: 65,
+      durationSec: 45,
       speed: 235,
       speedMultStart: 1.10,
-      speedMultEnd: 1.40,
+      speedMultEnd: 1.38,
       speedMultPostCp: 1.16,
-      hazardIntervalStart: 3.5,
-      hazardIntervalEnd: 2.2,
+      hazardIntervalStart: 2.9,
+      hazardIntervalEnd: 1.85,
       bgType: 'caminho',
-      quizFraction: 'organico',
-      subZones: ['Av. dos Alpes', 'Ponto de Coleta do Bairro', 'Chegada à Cooperativa'],
+      hasQuizAfter: false,
+      loadingTruckAfter: true,
+      quizFraction: null,
+      subZones: ['Av. dos Alpes', 'Ponto de Coleta do Bairro', 'Caminhão Chegando'],
     },
     {
-      id: 3,
-      name: 'Fase 3: O Galpão Beija-Flor',
-      location: 'Cooperativa Beija-Flor',
-      theme: 'Triagem, prensa e geração de renda',
-      durationSec: 70,
+      id: '2B',
+      code: '2B',
+      name: 'Fase 2B: Transporte — Dentro do Caminhão',
+      shortName: 'Caminhão',
+      narrativeTag: 'transporte',
+      location: 'Av. dos Alpes → Cooperativa Beija-Flor',
+      theme: 'Organizar a carga no baú até a cooperativa',
+      durationSec: 45,
       speed: 235,
-      speedMultStart: 1.20,
-      speedMultEnd: 1.55,
-      speedMultPostCp: 1.24,
-      hazardIntervalStart: 3.1,
-      hazardIntervalEnd: 2.05,
+      speedMultStart: 1.06,
+      speedMultEnd: 1.32,
+      speedMultPostCp: 1.12,
+      hazardIntervalStart: 2.8,
+      hazardIntervalEnd: 1.80,
+      bgType: 'caminhao',
+      isTruckPhase: true,
+      hasQuizAfter: true,
+      quizFraction: 'organico',
+      subZones: ['Saída da Sede (0 km)', 'Metade do Trajeto (4 km)', 'Chegada à Cooperativa (8 km)'],
+    },
+    {
+      id: '3',
+      code: '3',
+      name: 'Fase 3: Triagem — Galpão Beija-Flor',
+      shortName: 'Cooperativa',
+      narrativeTag: 'triagem',
+      location: 'Cooperativa Beija-Flor',
+      theme: 'Recepção, triagem na esteira, prensa e renda',
+      durationSec: 55,
+      speed: 235,
+      speedMultStart: 1.18,
+      speedMultEnd: 1.48,
+      speedMultPostCp: 1.20,
+      hazardIntervalStart: 2.6,
+      hazardIntervalEnd: 1.75,
       bgType: 'galpao',
+      hasSortingStage: true,
+      hasQuizAfter: true,
       quizFraction: 'rejeito',
-      subZones: ['Recepção & Pesagem', 'Triagem por Material', 'Prensa & Expedição', 'Expedição Final · Fardos Prontos'],
+      subZones: ['Recepção & Pesagem', 'Triagem na Esteira', 'Prensa & Expedição'],
     },
   ],
 
   boss: {
     name: 'Super Chefão do Desperdício',
-    subtitle: 'Cabo de guerra! Reciclável encolhe o dobro — reduza a Montanha até caber no contêiner!',
-    durationSec: 85,
-    segments: 10,
-    maxHalfPoints: 20, // 10 segmentos x 2 meios-pontos cada
+    subtitle: '14 segmentos! Reciclável encolhe o dobro — desvie do escudo e da chuva de rejeito!',
+    durationSec: 100,
+    segments: 14,
+    maxHalfPoints: 28, // 14 segmentos x 2 meios-pontos cada
   },
 
   // =========================================================================
-  // BANCO OFICIAL REVISADO DAS 3 FRAÇÕES (Quiz 1=Reciclável, Quiz 2=Orgânico, Quiz 3=Rejeito)
+  // BANCO OFICIAL REVISADO DAS 3 FRAÇÕES (F1=Reciclável, F2B=Orgânico, F3=Rejeito)
   // =========================================================================
   quizBank: [
     // --- GRUPO RECICLÁVEL ---
@@ -323,9 +358,10 @@ window.GAME_CONFIG = {
     },
   ],
 
-  // Meta diária e teto anti-farm calibrados para fases de 60/65/70s + Chefão 85s
-  dailyGoal: 1500,
-  maxPhaseScore: 1650,
+  // Meta diária e teto anti-farm calibrados para 4 fases (50/45/45/55s) + Chefão 100s
+  dailyGoal: 1800,
+  maxPhaseScore: 1550,
+  maxStars: 12,
 
   // =========================================================================
   // BACKEND SUPABASE (Ranking online compartilhado + Admin protegido no servidor)

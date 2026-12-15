@@ -176,15 +176,16 @@ window.ShareCard = (() => {
     ctx.fillText(`${score} PTS`, cx, 1114);
 
     // Caixinhas de métricas (se posição desconhecida, exibe só Estrelas e Coletados!)
+    const maxStars = (window.GAME_CONFIG && window.GAME_CONFIG.maxStars) || 12;
     const recCount = recyclables || items || 0;
     const boxes = hasValidRank
       ? [
           { label: 'RANKING', val: `#${rank}` },
-          { label: 'ESTRELAS', val: `${stars || 0}/9 ★` },
+          { label: 'ESTRELAS', val: `${stars || 0}/${maxStars} ★` },
           { label: 'RECICLÁVEIS', val: `${recCount}` },
         ]
       : [
-          { label: 'ESTRELAS', val: `${stars || 0}/9 ★` },
+          { label: 'ESTRELAS', val: `${stars || 0}/${maxStars} ★` },
           { label: 'RECICLÁVEIS', val: `${recCount}` },
         ];
 
@@ -227,7 +228,7 @@ window.ShareCard = (() => {
       badgeY += 68;
     }
 
-    const goal = (window.GAME_CONFIG && window.GAME_CONFIG.dailyGoal) || 1500;
+    const goal = (window.GAME_CONFIG && window.GAME_CONFIG.dailyGoal) || 1800;
     if (score >= goal || bossDefeated) {
       ctx.fillStyle = '#16A34A';
       roundRect(ctx, cx - 350, badgeY, 700, 56, 28);
