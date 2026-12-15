@@ -2390,3 +2390,587 @@ h1, h2, h3, .display {
   #screen-game .hud-compost { font-size: 0.64rem; padding: 1px 5px 1px 3px; }
   #screen-game .hud-buffs { font-size: 0.64rem; }
 }
+
+/* =========================================================================
+ * POLIMENTO FINAL: CAPA OFICIAL DE ABERTURA, CENTRAL UNIFICADA DO JOGADOR
+ * (PERFIL + AVATAR NO PEDESTAL + AJUDA), BOTÃO ARCADE ANIMADO & CADEADO MAPA
+ * ========================================================================= */
+
+.map-lock-img {
+  width: 22px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+/* --- 1. CAPA OFICIAL DE ABERTURA (#screen-home) --- */
+.cover-screen {
+  padding: 12px !important;
+  overflow: hidden;
+}
+
+.cover-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.02;
+  max-height: 70vh;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 3px solid var(--green-dark);
+  box-shadow: 0 12px 28px rgba(15, 28, 14, 0.35);
+  background: #1B198C;
+}
+
+.cover-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 54%;
+  display: block;
+}
+
+.cover-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(22, 20, 56, 0.30) 0%,
+    rgba(22, 20, 56, 0.0) 18%,
+    rgba(20, 32, 18, 0.0) 80%,
+    rgba(20, 32, 18, 0.45) 100%
+  );
+  pointer-events: none;
+}
+
+.cover-sound-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2.5px solid var(--green-dark);
+  background: rgba(255, 253, 232, 0.94);
+  padding: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.cover-sound-btn:hover { transform: scale(1.06); }
+.cover-sound-btn:active { transform: scale(0.95); }
+.cover-sound-btn img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cover-sound-btn .sound-off-slash {
+  display: none;
+  position: absolute;
+  width: 28px;
+  height: 4px;
+  background: #DC2626;
+  border-radius: 999px;
+  transform: rotate(-42deg);
+  box-shadow: 0 0 0 1.5px #FFFDE8;
+}
+.cover-sound-btn.muted img { opacity: 0.45; filter: grayscale(0.75); }
+.cover-sound-btn.muted .sound-off-slash { display: block; }
+
+/* Placa de título ilustrada no topo da capa (1 linha cravada dentro da moldura creme!) */
+.cover-title-plaque {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(82%, 312px);
+  z-index: 4;
+  pointer-events: auto;
+  filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.45));
+}
+
+.cover-title-plaque .plaque-bg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.cover-title-plaque .plaque-content {
+  position: absolute;
+  inset: 40% 13% 14% 13%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1;
+  gap: 1px;
+}
+
+.cover-title-plaque h1 {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: clamp(1.22rem, 5.1vw, 1.64rem);
+  color: var(--green-dark);
+  letter-spacing: 0.03em;
+  line-height: 1;
+  margin: 0;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #FFF;
+}
+
+.cover-title-plaque h1 span {
+  color: var(--orange);
+}
+
+.cover-title-plaque .plaque-sub {
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #1B198C;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* Botão arcade animado INICIAR + meta do dia logo abaixo da capa (heróis 100% livres!) */
+.cover-cta-dock {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: -20px;
+  padding: 0 10px;
+}
+
+.cover-goal-pill {
+  background: rgba(39, 62, 36, 0.96);
+  color: var(--cream);
+  border: 2px solid var(--lime);
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.cover-goal-pill strong { color: #FACC15; }
+
+/* Botão Arcade Ilustrado com pulso + brilho diagonal animado */
+.arcade-cta-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 306px);
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  border-radius: 999px;
+  filter: drop-shadow(0 8px 14px rgba(24, 38, 22, 0.55));
+  transition: transform 0.14s ease, filter 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.arcade-cta-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  filter: drop-shadow(0 11px 18px rgba(250, 85, 29, 0.52));
+}
+
+.arcade-cta-btn:active {
+  transform: translateY(2px) scale(0.97);
+}
+
+.arcade-cta-btn .arcade-btn-bg {
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+}
+
+.arcade-cta-btn .arcade-btn-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: clamp(1.22rem, 4.8vw, 1.52rem);
+  letter-spacing: 0.05em;
+  color: #FFFDE8;
+  text-shadow: 0 2.5px 0 #7C2D12, 0 4px 10px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.arcade-cta-btn .arcade-btn-shine {
+  position: absolute;
+  top: -10%;
+  left: -65%;
+  width: 44%;
+  height: 120%;
+  background: linear-gradient(108deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  transform: skewX(-20deg);
+  pointer-events: none;
+  animation: arcadeShine 2.7s ease-in-out infinite;
+}
+
+.pulse-cta {
+  animation: arcadeGlowPulse 2.1s ease-in-out infinite;
+}
+
+.pulse-cta .arcade-btn-label {
+  animation: arcadeLabelPulse 2.1s ease-in-out infinite;
+}
+
+@keyframes arcadeGlowPulse {
+  0%, 100% { filter: drop-shadow(0 8px 14px rgba(24, 38, 22, 0.55)); }
+  50% { filter: drop-shadow(0 8px 20px rgba(250, 85, 29, 0.85)) brightness(1.06); }
+}
+
+@keyframes arcadeLabelPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+@keyframes arcadeShine {
+  0% { left: -65%; }
+  45%, 100% { left: 130%; }
+}
+
+.cover-player-wrap {
+  text-align: center;
+  margin-top: 8px;
+}
+
+.cover-footer-actions {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cover-sec-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 13px;
+  border: 2.5px solid var(--green-dark);
+  background: #FFFDE8;
+  color: var(--green-dark);
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--green-dark);
+  transition: transform 0.1s ease, background 0.14s ease;
+}
+
+.cover-sec-btn:hover { background: #F4F7E2; }
+.cover-sec-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--green-dark); }
+.cover-sec-btn img { width: 22px; height: 22px; object-fit: contain; display: block; }
+
+/* --- 2. CENTRAL UNIFICADA DO JOGADOR (#screen-register) --- */
+.hub-screen {
+  position: relative;
+  padding: 12px !important;
+  overflow: hidden;
+  max-width: 540px;
+}
+
+.hub-bg-layer {
+  position: absolute;
+  inset: 0;
+  background: url('assets/bg/bg_perfil.webp') center center / cover no-repeat;
+  opacity: 0.24;
+  filter: saturate(1.05);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hub-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.hub-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.hub-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hub-icon-badge {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.2));
+}
+
+.hub-heading h2 {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 1.45rem;
+  color: var(--green-dark);
+  line-height: 1.05;
+  margin: 2px 0 0;
+}
+
+.hub-back-btn {
+  border: 2px solid var(--green-dark);
+  background: rgba(255, 253, 232, 0.94);
+  color: var(--green-dark);
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.hub-back-btn:hover { background: var(--lime); }
+
+.hub-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.hub-card {
+  background: rgba(255, 253, 232, 0.94);
+  border: 2.5px solid var(--green-dark);
+  border-radius: 16px;
+  padding: 10px 12px;
+  box-shadow: 0 5px 14px rgba(39, 62, 36, 0.12);
+}
+
+.hub-fields-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hub-fields-row .field label {
+  font-size: 0.76rem;
+  margin-bottom: 3px;
+}
+
+.hub-fields-row .field input,
+.hub-fields-row .field select {
+  padding: 8px 10px;
+  font-size: 0.88rem;
+}
+
+.hub-photo-box {
+  margin: 8px 0 0 !important;
+  padding: 8px 10px !important;
+  background: rgba(244, 247, 226, 0.92) !important;
+}
+
+.hub-avatar-card {
+  padding: 10px 12px 11px;
+}
+
+.hub-section-label {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 0.98rem;
+  color: var(--green-dark);
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+.hub-section-label span {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #4C5D49;
+}
+
+.pedestal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 !important;
+}
+
+.pedestal-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 8px 7px !important;
+  border-radius: 14px !important;
+  background: linear-gradient(180deg, #1E3224 0%, #273E24 100%) !important;
+  border: 3px solid rgba(200, 206, 74, 0.35) !important;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pedestal-card.selected {
+  border-color: var(--orange) !important;
+  box-shadow: 0 0 0 3px rgba(250, 85, 29, 0.25), 0 8px 18px rgba(39, 62, 36, 0.32) !important;
+  transform: translateY(-2px);
+}
+
+.pedestal-card h3 {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  color: var(--cream) !important;
+  margin: 2px 0 0 !important;
+}
+.pedestal-card.selected h3 { color: #FACC15 !important; }
+
+.pedestal-stage {
+  position: relative;
+  width: 100%;
+  height: 118px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pedestal-base {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 122px;
+  height: auto;
+  pointer-events: none;
+  opacity: 0.85;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.pedestal-card.selected .pedestal-base {
+  opacity: 1;
+  filter: drop-shadow(0 0 12px rgba(200, 206, 74, 0.72));
+}
+
+.pedestal-hero-img {
+  position: relative;
+  z-index: 2;
+  height: 88px !important;
+  width: auto !important;
+  object-fit: contain;
+  margin-bottom: 27px !important;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
+  transition: transform 0.2s ease;
+}
+
+.pedestal-card.selected .pedestal-hero-img {
+  transform: translateY(-4px) scale(1.06);
+}
+
+/* Campo interativo "Ajuda / Como Jogar" */
+.hub-help-wrap {
+  background: rgba(255, 253, 232, 0.95);
+  border: 2.5px solid #1B198C;
+  border-radius: 15px;
+  overflow: hidden;
+}
+
+.hub-help-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.hub-help-toggle img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.hub-help-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.hub-help-title strong {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.03em;
+  color: #1B198C;
+}
+.hub-help-title small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #4C5D49;
+}
+.hub-help-chevron {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #1B198C;
+  transition: transform 0.2s ease;
+}
+.hub-help-toggle.open .hub-help-chevron {
+  transform: rotate(180deg);
+}
+
+.hub-help-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 11px 11px;
+  border-top: 1.5px dashed rgba(27, 25, 140, 0.22);
+}
+
+.hub-help-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-top: 7px;
+  font-size: 0.74rem;
+  color: #273E24;
+  line-height: 1.32;
+}
+.hub-help-item img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.hub-help-item > div > strong {
+  display: block;
+  font-size: 0.78rem;
+  color: #1B198C;
+  margin-bottom: 2px;
+}
+
+.hub-go-btn {
+  margin: 2px auto 0;
+  width: min(100%, 316px);
+}
+
+@media (max-height: 660px) {
+  .cover-stage { max-height: 62vh; aspect-ratio: 1 / 0.88; }
+  .cover-art-img { object-position: center 42%; }
+  .cover-title-plaque { width: min(62%, 228px); top: 2px; }
+  .cover-title-plaque h1 { font-size: 1.12rem; }
+  .cover-title-plaque .plaque-sub { font-size: 0.44rem; }
+  .cover-cta-dock { margin-top: -16px; gap: 4px; }
+  .arcade-cta-btn { width: 244px; }
+  .cover-footer-actions { margin-top: 6px; }
+  .cover-sec-btn { padding: 6px 8px; font-size: 0.84rem; }
+  .pedestal-stage { height: 92px; }
+  .pedestal-hero-img { height: 70px !important; margin-bottom: 22px !important; }
+  .pedestal-base { width: 98px; }
+  .hub-card { padding: 7px 10px; }
+  .hub-form { gap: 6px; }
+}

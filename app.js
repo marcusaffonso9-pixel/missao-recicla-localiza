@@ -56,9 +56,14 @@
   }
 
   function syncMuteIcons() {
-    const icon = window.SoundFX.isMuted() ? '🔇' : '🔊';
+    const isMuted = window.SoundFX.isMuted();
+    const icon = isMuted ? '🔇' : '🔊';
     if ($('#btn-mute')) $('#btn-mute').textContent = icon;
-    if ($('#btn-mute-home')) $('#btn-mute-home').textContent = icon;
+    const homeMute = $('#btn-mute-home');
+    if (homeMute) {
+      homeMute.classList.toggle('muted', isMuted);
+      homeMute.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+    }
   }
 
   function copyGameLink(btnEl) {
@@ -165,27 +170,47 @@
     const zeUrl = window.Sprites.getHeroAvatar('ze_coleta', 'idle');
     const mariaUrl = window.Sprites.getHeroAvatar('maria_latinha', 'idle');
 
-    $('#showcase-ze').src = zeUrl;
-    $('#showcase-maria').src = mariaUrl;
-    $('#card-img-ze').src = window.Sprites.getHeroAvatar('ze_coleta', 'celebrate');
-    $('#card-img-maria').src = window.Sprites.getHeroAvatar('maria_latinha', 'celebrate');
+    if ($('#showcase-ze')) $('#showcase-ze').src = zeUrl;
+    if ($('#showcase-maria')) $('#showcase-maria').src = mariaUrl;
+    if ($('#card-img-ze')) $('#card-img-ze').src = window.Sprites.getHeroAvatar('ze_coleta', 'celebrate');
+    if ($('#card-img-maria')) $('#card-img-maria').src = window.Sprites.getHeroAvatar('maria_latinha', 'celebrate');
+
+    const selectCard = (card) => {
+      window.SoundFX.click();
+      selectedHeroId = card.dataset.hero;
+      if (currentPlayer) {
+        currentPlayer.hero = selectedHeroId;
+        window.GameBackend.savePlayer(currentPlayer);
+      }
+      $$('.hero-card').forEach((c) => c.classList.toggle('selected', c.dataset.hero === selectedHeroId));
+    };
 
     $$('.hero-card').forEach((card) => {
-      card.addEventListener('click', () => {
-        window.SoundFX.click();
-        selectedHeroId = card.dataset.hero;
-        if (currentPlayer) {
-          currentPlayer.hero = selectedHeroId;
-          window.GameBackend.savePlayer(currentPlayer);
+      card.addEventListener('click', () => selectCard(card));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectCard(card);
         }
-        $$('.hero-card').forEach((c) => c.classList.toggle('selected', c.dataset.hero === selectedHeroId));
       });
     });
   }
 
+  function openPlayerHub() {
+    if (currentPlayer) {
+      $('#input-name').value = currentPlayer.name || '';
+      $('#input-area').value = currentPlayer.area || '';
+      syncPhotoPreviewUI(currentPlayer.photoUrl || '', Boolean(currentPlayer.photoConsent && currentPlayer.photoUrl));
+    } else {
+      syncPhotoPreviewUI('', false);
+    }
+    syncHeroCardSelection();
+    showScreen('screen-register');
+  }
+
   function updatePlayerChips() {
     const wrap = $('#home-player-wrap');
-    const howtoChip = $('#howto-hero-chip');
+    if (!wrap) return;
 
     if (currentPlayer) {
       const portrait = getPlayerPortraitUrl(currentPlayer, 'idle');
@@ -196,65 +221,39 @@
         <div class="player-chip">
           <img src="${portrait}" alt="${escapeHtml(currentPlayer.name)}" style="${imgStyle}" />
           <span><strong>${escapeHtml(currentPlayer.name)}</strong> · ${escapeHtml(currentPlayer.area)}</span>
+          <button class="small-link" id="btn-switch-player" type="button" style="margin-left:4px;">Editar</button>
         </div>
-        <div><button class="small-link" id="btn-switch-player">Editar cadastro / foto / avatar</button></div>
       `;
       $('#btn-switch-player').addEventListener('click', () => {
         window.SoundFX.click();
-        $('#input-name').value = currentPlayer.name;
-        $('#input-area').value = currentPlayer.area;
-        syncPhotoPreviewUI(currentPlayer.photoUrl || '', Boolean(currentPlayer.photoConsent && currentPlayer.photoUrl));
-        syncHeroCardSelection();
-        showScreen('screen-register');
+        openPlayerHub();
       });
-
-      if (howtoChip) {
-        howtoChip.innerHTML = `
-          <div class="player-chip" style="margin-bottom:8px;">
-            <img src="${portrait}" alt="${escapeHtml(currentPlayer.name)}" style="${imgStyle}" />
-            <span>Herói: <strong>${escapeHtml(currentPlayer.name)}</strong></span>
-            <button class="small-link" id="btn-howto-change-hero" style="margin-left:4px;">Trocar avatar</button>
-          </div>
-        `;
-        $('#btn-howto-change-hero').addEventListener('click', () => {
-          window.SoundFX.click();
-          syncHeroCardSelection();
-          showScreen('screen-hero');
-        });
-      }
     } else {
       wrap.innerHTML = '';
-      if (howtoChip) howtoChip.innerHTML = '';
     }
   }
 
   function handlePlayClick() {
     window.SoundFX.unlock();
-    window.SoundFX.click();
-    if (currentPlayer) {
-      updatePlayerChips();
-      showScreen('screen-howto');
-    } else {
-      syncPhotoPreviewUI('', false);
-      showScreen('screen-register');
-    }
+    window.SoundFX.startAdventure();
+    openPlayerHub();
   }
 
   // =========================================================================
-  // MAPA DE PROGRESSO + RESUMO INTEGRADO — 5 NÓS (1–2 CLIQUES ENTRE FASES!)
+  // MAPA DE PROGRESSO + RESUMO INTEGRADO — NOVO MAPA ISOMÉTRICO LIMPO (5 NÓS!)
   // =========================================================================
   const MAP_POINTS = [
-    { x: 55, y: 87 },
-    { x: 26, y: 74 },
-    { x: 50, y: 65 },
-    { x: 70, y: 55 },
-    { x: 35, y: 41 },
+    { x: 47, y: 84 }, // 0: Sede (coleta interna)
+    { x: 18, y: 66 }, // 1: Rua (coleta externa)
+    { x: 52, y: 53 }, // 2: Caminhão (transporte top-down)
+    { x: 74, y: 44 }, // 3: Cooperativa (galpão + triagem 60s)
+    { x: 31, y: 26 }, // 4: Chefão (lixão / destino certo)
   ];
   const MAP_BEZIER_CTRL = [
-    { x: 41, y: 81 }, // 0 -> 1 (Sede -> Rua)
-    { x: 38, y: 69 }, // 1 -> 2 (Rua -> Caminhão)
-    { x: 61, y: 61 }, // 2 -> 3 (Caminhão -> Cooperativa)
-    { x: 52, y: 48 }, // 3 -> 4 (Cooperativa -> Chefão)
+    { x: 26, y: 75 }, // 0 -> 1 (Sede -> Rua)
+    { x: 34, y: 60 }, // 1 -> 2 (Rua -> Caminhão)
+    { x: 65, y: 48 }, // 2 -> 3 (Caminhão -> Cooperativa)
+    { x: 45, y: 40 }, // 3 -> 4 (Cooperativa -> Chefão)
   ];
   const MAP_STAGE_ICONS = ['🏢', '🛣️', '🚛', '🏭', '🔥'];
   const LS_MAP_SESSION = 'mr_map_session_v1';
@@ -450,7 +449,7 @@
           dot.textContent = MAP_STAGE_ICONS[idx] || String(idx + 1);
         } else {
           node.classList.add('locked');
-          dot.textContent = '🔒';
+          dot.innerHTML = '<img class="map-lock-img" src="assets/ui/map_lock.webp" alt="Bloqueado" />';
         }
       });
     };
@@ -670,7 +669,7 @@
     if ($('#tl-rec-count')) $('#tl-rec-count').textContent = `♻️ ${rec} recicláveis até agora`;
     if ($('#tl-org-count')) $('#tl-org-count').textContent = `🍌 ${org} orgânicos`;
     saveMapProgress(2, latest ? latest.score : 0);
-    window.SoundFX.truckAlert();
+    window.SoundFX.truckHorn();
     $('#overlay-truck-loading').classList.add('active');
   }
 
@@ -1272,7 +1271,7 @@
 
     $('#form-register').addEventListener('submit', (e) => {
       e.preventDefault();
-      window.SoundFX.click();
+      window.SoundFX.unlock();
       const name = $('#input-name').value.trim();
       const area = $('#input-area').value.trim();
       if (name.length < 2 || !area) return;
@@ -1283,7 +1282,7 @@
       currentPlayer = {
         name,
         area,
-        hero: currentPlayer ? currentPlayer.hero : selectedHeroId,
+        hero: selectedHeroId === 'maria_latinha' ? 'maria_latinha' : 'ze_coleta',
         photoUrl: finalPhoto,
         photoConsent: Boolean(finalPhoto && consentGiven),
       };
@@ -1291,26 +1290,25 @@
       syncHeroCardSelection();
       window.GameBackend.savePlayer(currentPlayer);
       updatePlayerChips();
-      $('#hero-screen-title').textContent = `${name.toUpperCase()}, ESCOLHA SEU AVATAR`;
-      showScreen('screen-hero');
+      window.SoundFX.startAdventure();
+      startNewRun();
     });
+
+    if ($('#btn-toggle-help')) {
+      $('#btn-toggle-help').addEventListener('click', () => {
+        window.SoundFX.click();
+        const panel = $('#hub-help-panel');
+        const btn = $('#btn-toggle-help');
+        const open = panel.style.display === 'none';
+        panel.style.display = open ? 'flex' : 'none';
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.classList.toggle('open', open);
+      });
+    }
 
     $('#btn-back-home-reg').addEventListener('click', () => {
       window.SoundFX.click();
       showScreen('screen-home');
-    });
-
-    $('#btn-confirm-hero').addEventListener('click', () => {
-      window.SoundFX.click();
-      currentPlayer.hero = selectedHeroId;
-      window.GameBackend.savePlayer(currentPlayer);
-      updatePlayerChips();
-      showScreen('screen-howto');
-    });
-
-    $('#btn-start-game').addEventListener('click', () => {
-      window.SoundFX.click();
-      startNewRun();
     });
 
     // Mapa integrado com resumo da fase: 1–2 cliques (Repetir ou Avançar)!
@@ -1626,7 +1624,7 @@
     renderHeroCards();
 
     if ($('#home-daily-goal')) {
-      $('#home-daily-goal').innerHTML = `🎯 Meta de hoje: <strong>${DAILY_GOAL.toLocaleString('pt-BR')} pontos</strong> — você consegue bater?`;
+      $('#home-daily-goal').innerHTML = `🎯 Meta do dia: <strong>${DAILY_GOAL.toLocaleString('pt-BR')} pts</strong>`;
     }
 
     currentPlayer = window.GameBackend.getSavedPlayer();

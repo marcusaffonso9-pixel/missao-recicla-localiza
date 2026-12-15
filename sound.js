@@ -243,6 +243,40 @@ window.SoundFX = (() => {
         tone(523.25, 0.08, 'triangle', 0.15, 0);
       }
     },
+    startAdventure() {
+      // Fanfarra rápida e vibrante ao iniciar o jogo na capa / central do jogador
+      tone(523.25, 0.08, 'triangle', 0.18, 0);
+      tone(659.25, 0.09, 'triangle', 0.19, 0.06);
+      tone(783.99, 0.12, 'triangle', 0.2, 0.12);
+      tone(1046.5, 0.22, 'sine', 0.2, 0.18);
+    },
+    powerUpCollect() {
+      // Brilho mágico para coração, ímã e escudo (distinto do quiz)
+      tone(659.25, 0.07, 'sine', 0.17, 0, 880);
+      tone(880, 0.09, 'triangle', 0.19, 0.055, 1174.66);
+      tone(1318.5, 0.16, 'sine', 0.18, 0.11);
+    },
+    shieldAbsorb() {
+      // Som cristalino de proteção (escudo ou bolha de compostagem absorvendo impacto)
+      tone(587.33, 0.09, 'sine', 0.18, 0, 392);
+      tone(880, 0.13, 'triangle', 0.16, 0.04, 1046.5);
+    },
+    turboBelt() {
+      // Impulso eletrônico ascendente da esteira turbo no galpão
+      tone(340, 0.12, 'sawtooth', 0.12, 0, 780);
+      tone(520, 0.15, 'triangle', 0.16, 0.05, 1120);
+    },
+    heroLand() {
+      // Toque suave de aterrissagem após pulo alto
+      tone(155, 0.055, 'sine', 0.09, 0, 82);
+    },
+    truckHorn() {
+      // Buzina amigável dupla na entrada do caminhão top-down
+      tone(392, 0.09, 'triangle', 0.15, 0);
+      tone(493.88, 0.09, 'triangle', 0.12, 0);
+      tone(392, 0.14, 'triangle', 0.16, 0.12);
+      tone(493.88, 0.14, 'triangle', 0.13, 0.12);
+    },
     victory() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
       const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52, 0.64, 0.78];

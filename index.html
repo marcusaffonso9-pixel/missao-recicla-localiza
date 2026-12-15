@@ -14,36 +14,51 @@
 <body>
   <div class="app-shell">
 
-    <!-- 1. TELA DE ABERTURA -->
-    <section id="screen-home" class="screen active">
-      <button id="btn-mute-home" class="top-right-sound" title="Ativar/Desativar som" aria-label="Som">🔊</button>
-      <div class="brand-header">
-        <span id="secret-admin-pill" class="pill" style="cursor:default;user-select:none;">LOCALIZA RECICLA · CICLOTRASH</span>
-        <h1>MISSÃO <span>RECICLA</span></h1>
-        <p class="brand-sub">Localiza Urbanismo · 4 fases + Super Chefão</p>
-      </div>
+    <!-- 1. CAPA OFICIAL DE ABERTURA DO GAME -->
+    <section id="screen-home" class="screen cover-screen active">
+      <div class="cover-stage">
+        <img class="cover-art-img" src="assets/bg/capa_abertura.webp" alt="Capa oficial Missão Recicla: Localiza Urbanismo" />
+        <div class="cover-vignette"></div>
 
-      <div id="home-daily-goal" class="daily-goal-banner">🎯 Meta de hoje: <strong>1.800 pontos</strong> — você consegue bater?</div>
+        <button id="btn-mute-home" class="cover-sound-btn" title="Ativar/Desativar som" aria-label="Som">
+          <img src="assets/ui/icon_sound.webp" alt="Som" />
+          <span class="sound-off-slash" aria-hidden="true"></span>
+        </button>
 
-      <div class="hero-showcase">
-        <img id="showcase-ze" alt="Avatar Coletor" />
-        <img class="showcase-can" src="assets/items/destaque_lata.webp" alt="Reciclável em destaque" />
-        <img id="showcase-maria" alt="Avatar Coletora" />
-      </div>
-
-      <p style="text-align:center;font-size:0.9rem;color:#3E4F3B;line-height:1.45;margin:8px 0 4px;">
-        <strong>Você é o herói da coleta!</strong> Viva a trajetória completa do resíduo — Sede, Rua, Caminhão e Triagem na Cooperativa Beija-Flor — até encarar o <strong>Super Chefão do Desperdício</strong>!
-      </p>
-
-      <div id="home-player-wrap" style="text-align:center;"></div>
-
-      <div class="btn-stack">
-        <button id="btn-play-home" class="btn btn-primary">▶ JOGAR AGORA</button>
-        <button id="btn-ranking-home" class="btn btn-secondary">🏆 VER RANKING</button>
-        <div class="btn-row" style="margin-top:0;">
-          <button id="btn-toggle-home-qr" class="btn btn-ghost">📱 QR CODE</button>
-          <button id="btn-copy-link-home" class="btn btn-ghost">📋 COPIAR LINK</button>
+        <!-- Placa ilustrada oficial no topo com o título do jogo -->
+        <div class="cover-title-plaque">
+          <img class="plaque-bg" src="assets/ui/title_plaque.webp" alt="" aria-hidden="true" />
+          <div class="plaque-content">
+            <h1>MISSÃO <span>RECICLA</span></h1>
+            <p id="secret-admin-pill" class="plaque-sub" style="cursor:default;user-select:none;">Localiza Urbanismo · CicloTrash</p>
+          </div>
         </div>
+      </div>
+
+      <!-- Botão arcade animado INICIAR + meta do dia logo abaixo da arte (heróis 100% visíveis!) -->
+      <div class="cover-cta-dock">
+        <div id="home-daily-goal" class="cover-goal-pill">🎯 Meta do dia: <strong>2.500 pts</strong></div>
+        <button id="btn-play-home" class="arcade-cta-btn pulse-cta" type="button">
+          <img class="arcade-btn-bg" src="assets/ui/btn_primary.webp" alt="" aria-hidden="true" />
+          <span class="arcade-btn-label">▶ INICIAR AVENTURA</span>
+          <span class="arcade-btn-shine" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div id="home-player-wrap" class="cover-player-wrap"></div>
+
+      <!-- Ações secundárias da capa com ícones ilustrados -->
+      <div class="cover-footer-actions">
+        <button id="btn-ranking-home" class="cover-sec-btn" type="button">
+          <img src="assets/ui/icon_trophy.webp" alt="" aria-hidden="true" />
+          <span>RANKING</span>
+        </button>
+        <button id="btn-toggle-home-qr" class="cover-sec-btn" type="button">
+          <span>📱 QR CODE</span>
+        </button>
+        <button id="btn-copy-link-home" class="cover-sec-btn" type="button">
+          <span>📋 LINK</span>
+        </button>
       </div>
 
       <div id="home-qr-box" class="qr-card" style="display:none;">
@@ -52,114 +67,129 @@
       </div>
     </section>
 
-    <!-- 2. CADASTRO MÍNIMO (NOME + ÁREA + FOTO OPCIONAL COM CONSENTIMENTO EXPLÍCITO) -->
-    <section id="screen-register" class="screen">
-      <span class="pill green">CADASTRO RÁPIDO</span>
-      <h2 style="font-size:2rem;color:#273E24;margin-top:8px;">QUEM VAI JOGAR?</h2>
-      <p style="font-size:0.88rem;color:#4C5D49;margin:6px 0 14px;">
-        Você é o herói da partida! Só seu nome e sua área na Localiza Urbanismo — sem e-mail, CPF ou senha.
-      </p>
-
-      <form id="form-register">
-        <div class="field">
-          <label for="input-name">Seu nome</label>
-          <input id="input-name" type="text" required minlength="2" maxlength="40" placeholder="Ex.: Ana Paula" autocomplete="name" />
-        </div>
-        <div class="field">
-          <label for="input-area">Área de trabalho</label>
-          <select id="input-area" required></select>
-        </div>
-
-        <!-- Foto opcional com recorte circular e consentimento explícito -->
-        <div class="photo-upload-box">
-          <div id="photo-preview-wrap" class="photo-preview-circle">
-            <img id="photo-preview-img" alt="Prévia da foto" style="display:none;" />
-            <span id="photo-preview-placeholder">📷</span>
+    <!-- 2. CENTRAL DO JOGADOR UNIFICADA: PERFIL + AVATAR NO PEDESTAL + AJUDA / COMO JOGAR + BOTÃO ANIMADO -->
+    <section id="screen-register" class="screen hub-screen">
+      <div class="hub-bg-layer" aria-hidden="true"></div>
+      <div class="hub-inner">
+        <div class="hub-top-row">
+          <div class="hub-heading">
+            <img class="hub-icon-badge" src="assets/ui/icon_profile.webp" alt="" aria-hidden="true" />
+            <div>
+              <span class="pill green" style="font-size:0.68rem;padding:2px 9px;">SEU PERFIL DE HERÓI</span>
+              <h2>MONTE SEU PERSONAGEM</h2>
+            </div>
           </div>
-          <div style="flex:1;min-width:0;">
-            <input id="input-photo" type="file" accept="image/*" style="display:none;" />
-            <button type="button" id="btn-pick-photo" class="btn btn-ghost" style="padding:8px 12px;font-size:0.84rem;">
-              📷 Adicionar minha foto (opcional)
-            </button>
-            <button type="button" id="btn-remove-photo" class="small-link" style="display:none;color:#DC2626;margin-top:4px;">
-              Remover foto
-            </button>
-            <label class="photo-consent-check" for="input-photo-consent">
-              <input id="input-photo-consent" type="checkbox" />
-              <span>Autorizo exibir minha foto no ranking e no card de compartilhamento.</span>
-            </label>
-            <p class="photo-consent" id="photo-consent-note">
-              A foto é totalmente opcional. Sem foto (ou sem marcar), usamos o avatar escolhido.
-            </p>
+          <button type="button" id="btn-back-home-reg" class="hub-back-btn" title="Voltar à capa">← Capa</button>
+        </div>
+
+        <form id="form-register" class="hub-form">
+          <!-- Perfil mínimo: nome + área + foto opcional -->
+          <div class="hub-card">
+            <div class="hub-fields-row">
+              <div class="field" style="margin-bottom:0;flex:1.15;">
+                <label for="input-name">Seu nome</label>
+                <input id="input-name" type="text" required minlength="2" maxlength="40" placeholder="Ex.: Ana Paula" autocomplete="name" />
+              </div>
+              <div class="field" style="margin-bottom:0;flex:1;">
+                <label for="input-area">Área de trabalho</label>
+                <select id="input-area" required></select>
+              </div>
+            </div>
+
+            <div class="photo-upload-box hub-photo-box">
+              <div id="photo-preview-wrap" class="photo-preview-circle">
+                <img id="photo-preview-img" alt="Prévia da foto" style="display:none;" />
+                <img id="photo-preview-placeholder" src="assets/ui/icon_profile.webp" alt="" style="width:74%;height:74%;object-fit:contain;" />
+              </div>
+              <div style="flex:1;min-width:0;">
+                <input id="input-photo" type="file" accept="image/*" style="display:none;" />
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <button type="button" id="btn-pick-photo" class="btn btn-ghost" style="padding:6px 11px;font-size:0.78rem;width:auto;">
+                    📷 Foto (opcional)
+                  </button>
+                  <button type="button" id="btn-remove-photo" class="small-link" style="display:none;color:#DC2626;margin:0;">
+                    Remover
+                  </button>
+                </div>
+                <label class="photo-consent-check" for="input-photo-consent" style="margin-top:5px;">
+                  <input id="input-photo-consent" type="checkbox" />
+                  <span>Autorizo exibir minha foto no ranking e no card de compartilhamento.</span>
+                </label>
+                <p class="photo-consent" id="photo-consent-note" style="margin-top:2px;">
+                  Sem e-mail, CPF ou senha. Sem foto, usamos o avatar escolhido.
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div class="btn-stack">
-          <button type="submit" class="btn btn-primary">ESCOLHER AVATAR →</button>
-          <button type="button" id="btn-back-home-reg" class="btn btn-ghost">Voltar</button>
-        </div>
-      </form>
+          <!-- Escolha do Avatar sobre o pedestal arcade iluminado -->
+          <div class="hub-card hub-avatar-card">
+            <div class="hub-section-label">ESCOLHA SEU AVATAR <span>(corre com o seu nome!)</span></div>
+            <div class="hero-grid pedestal-grid">
+              <div class="hero-card pedestal-card selected" data-hero="ze_coleta" role="button" tabindex="0">
+                <div class="pedestal-stage">
+                  <img class="pedestal-base" src="assets/ui/avatar_pedestal.webp" alt="" aria-hidden="true" />
+                  <img id="card-img-ze" class="pedestal-hero-img" alt="Avatar Coletor" />
+                </div>
+                <h3>Coletor</h3>
+              </div>
+              <div class="hero-card pedestal-card" data-hero="maria_latinha" role="button" tabindex="0">
+                <div class="pedestal-stage">
+                  <img class="pedestal-base" src="assets/ui/avatar_pedestal.webp" alt="" aria-hidden="true" />
+                  <img id="card-img-maria" class="pedestal-hero-img" alt="Avatar Coletora" />
+                </div>
+                <h3>Coletora</h3>
+              </div>
+            </div>
+          </div>
+
+          <!-- Campo interativo "Ajuda / Como Jogar" com ícones ilustrados -->
+          <div class="hub-help-wrap">
+            <button type="button" id="btn-toggle-help" class="hub-help-toggle" aria-expanded="false">
+              <img src="assets/ui/icon_help.webp" alt="" aria-hidden="true" />
+              <span class="hub-help-title"><strong>COMO JOGAR · AJUDA RÁPIDA</strong><small>Controles, 3 frações, Beija-flor e Chefão</small></span>
+              <span id="hub-help-chevron" class="hub-help-chevron">▾</span>
+            </button>
+
+            <div id="hub-help-panel" class="hub-help-panel" style="display:none;">
+              <div class="hub-help-item">
+                <img src="assets/ui/icon_jump.webp" alt="Pular e Super Pulo" />
+                <div>
+                  <strong>PULAR · 2× SUPER PULO · ABAIXAR</strong>
+                  <span>Toque em <strong>PULAR</strong> para saltar (<strong>2× no ar</strong> = Super Pulo!). Segure <strong>ABAIXAR</strong> para passar sob obstáculos. No Caminhão, use <strong>⬅ / ➡</strong>.</span>
+                </div>
+              </div>
+              <div class="hub-help-item">
+                <img src="assets/ui/icon_fractions.webp" alt="As 3 Frações" />
+                <div>
+                  <strong>AS 3 FRAÇÕES &amp; TRIAGEM (60s)</strong>
+                  <span><strong>♻️ Dourado (+20)</strong> · <strong>🍌 Verde (+10)</strong> enche Compostagem (3 = proteção!) · <strong>⚠️ Vermelho</strong> desvie! Na cooperativa, triagem na esteira vale até 1.600 pts!</span>
+                </div>
+              </div>
+              <div class="hub-help-item">
+                <img src="assets/bird/beijaflor_fly1.webp" alt="Beija-flor guia" />
+                <div>
+                  <strong>BEIJA-FLOR GUIA &amp; SUPER CHEFÃO</strong>
+                  <span>O Beija-flor aponta cada desafio e te salva <strong>1× por fase</strong>. No Chefão, capture recicláveis e <strong>LANCE</strong> no brilho para crítico!</span>
+                </div>
+              </div>
+              <div class="keyboard-hint" style="margin-top:6px;">
+                ⌨️ <strong>Teclado:</strong> Espaço / ↑ (2× Super Pulo) · ↓ abaixar · ← / → caminhão · Enter / F lançar · 1 / 2 / 3 triagem.
+              </div>
+            </div>
+          </div>
+
+          <!-- Botão arcade animado para ir para o jogo -->
+          <button type="submit" id="btn-go-to-game" class="arcade-cta-btn pulse-cta hub-go-btn">
+            <img class="arcade-btn-bg" src="assets/ui/btn_primary.webp" alt="" aria-hidden="true" />
+            <span class="arcade-btn-label">🚀 IR PARA O JOGO!</span>
+            <span class="arcade-btn-shine" aria-hidden="true"></span>
+          </button>
+        </form>
+      </div>
     </section>
 
-    <!-- 3. ESCOLHA DO AVATAR (sem nome fixo — o nome do herói é o nome do colaborador!) -->
-    <section id="screen-hero" class="screen">
-      <span class="pill">ESCOLHA SEU AVATAR</span>
-      <h2 id="hero-screen-title" style="font-size:2rem;color:#273E24;margin-top:8px;">ESCOLHA SEU AVATAR</h2>
-      <p style="font-size:0.86rem;color:#4C5D49;margin:4px 0 10px;">
-        Mesma jogabilidade — o personagem corre com o <strong>seu nome</strong>!
-      </p>
-
-      <div class="hero-grid">
-        <div class="hero-card selected" data-hero="ze_coleta">
-          <img id="card-img-ze" alt="Avatar Coletor" />
-          <h3>Coletor</h3>
-          <p>Ágil na coleta, no transporte e na triagem!</p>
-        </div>
-        <div class="hero-card" data-hero="maria_latinha">
-          <img id="card-img-maria" alt="Avatar Coletora" />
-          <h3>Coletora</h3>
-          <p>Olho vivo nas 3 frações da Sede até o Galpão!</p>
-        </div>
-      </div>
-
-      <button id="btn-confirm-hero" class="btn btn-primary">CONFIRMAR AVATAR →</button>
-    </section>
-
-    <!-- 4. COMO JOGAR CURTO — O ESSENCIAL (o resto é ensinado jogando em etapas pelo Beija-flor!) -->
-    <section id="screen-howto" class="screen">
-      <span class="pill indigo">COMO JOGAR</span>
-      <h2 style="font-size:1.85rem;color:#273E24;margin-top:6px;">O ESSENCIAL EM 5 SEGUNDOS</h2>
-      <p style="font-size:0.84rem;color:#4C5D49;margin:4px 0 8px;">
-        O <strong>Beija-flor guia</strong> ensina cada obstáculo e movimento na hora certa!
-      </p>
-      <div id="howto-hero-chip" style="text-align:left;"></div>
-
-      <div class="howto-grid">
-        <div class="howto-item">
-          <div class="howto-icon">🚀</div>
-          <strong>PULAR · 2× SUPER PULO</strong>
-          <span><strong>PULAR</strong> salta obstáculos · <strong>2× no ar</strong> = Super Pulo · <strong>ABAIXAR</strong> passa por baixo.</span>
-        </div>
-        <div class="howto-item">
-          <div class="howto-icon">♻️</div>
-          <strong>3 FRAÇÕES &amp; TRIAGEM</strong>
-          <span><strong>♻️ Dourado (+20)</strong> · <strong>🍌 Verde (+10)</strong> Compostagem · <strong>⚠️ Vermelho</strong> desvie · Na cooperativa, triagem na esteira!</span>
-        </div>
-        <div class="howto-item">
-          <div class="howto-icon">🐦</div>
-          <strong>GUIA &amp; CHEFÃO</strong>
-          <span>O Beija-flor aponta cada desafio e te salva <strong>1× por fase</strong>. No Chefão, capture e <strong>LANCE</strong>!</span>
-        </div>
-      </div>
-
-      <div class="keyboard-hint" style="margin-top:8px;">
-        ⌨️ <strong>No computador:</strong> <strong>Espaço / ↑</strong> (2× = Super Pulo) · <strong>↓</strong> abaixar · <strong>← / →</strong> caminhão · <strong>Enter / F</strong> lançar · <strong>1 / 2 / 3</strong> triagem.
-      </div>
-
-      <button id="btn-start-game" class="btn btn-primary" style="margin-top:12px;">VER MAPA E COMEÇAR! 🚀</button>
-    </section>
-
-    <!-- 4B. MAPA DE PROGRESSO + RESULTADO DA FASE INTEGRADOS (1–2 CLIQUES · SEM ROLAGEM EM 600px!) -->
+    <!-- 4B. MAPA DE PROGRESSO + RESULTADO DA FASE INTEGRADOS (NOVO MAPA ISOMÉTRICO LIMPO!) -->
     <section id="screen-map" class="screen map-screen">
       <div class="map-top-bar">
         <span class="pill green" id="map-pill">ETAPA 1 DE 5</span>
@@ -180,44 +210,44 @@
       </div>
 
       <div id="map-board" class="map-board" title="Mapa da trajetória do resíduo">
-        <img src="assets/bg/mapa_progresso.webp" alt="Mapa isométrico da rota da reciclagem" />
+        <img src="assets/bg/mapa_progresso.webp" alt="Mapa isométrico limpo da rota da reciclagem" />
 
-        <!-- 4 segmentos SVG ligando os 5 nós da trajetória! -->
+        <!-- 4 segmentos SVG calibrados exatamente sobre a trilha iluminada do novo mapa! -->
         <svg class="map-paths" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <path id="map-path-0" class="map-path-seg" d="M 55 87 Q 41 81 26 74" />
-          <path id="map-path-1" class="map-path-seg" d="M 26 74 Q 38 69 50 65" />
-          <path id="map-path-2" class="map-path-seg" d="M 50 65 Q 61 61 70 55" />
-          <path id="map-path-3" class="map-path-seg" d="M 70 55 Q 52 48 35 41" />
+          <path id="map-path-0" class="map-path-seg" d="M 47 84 Q 26 75 18 66" />
+          <path id="map-path-1" class="map-path-seg" d="M 18 66 Q 34 60 52 53" />
+          <path id="map-path-2" class="map-path-seg" d="M 52 53 Q 65 48 74 44" />
+          <path id="map-path-3" class="map-path-seg" d="M 74 44 Q 45 40 31 26" />
         </svg>
 
-        <div class="map-node" data-stage="0" style="left:55%;top:87%;">
+        <div class="map-node" data-stage="0" style="left:47%;top:84%;">
           <span class="map-dot">🏢</span>
-          <span class="map-lbl">Sede</span>
+          <span class="map-lbl">1 · Sede</span>
           <span class="map-tag">coleta interna</span>
         </div>
-        <div class="map-node locked" data-stage="1" style="left:26%;top:74%;">
-          <span class="map-dot">🔒</span>
-          <span class="map-lbl">Rua</span>
+        <div class="map-node locked" data-stage="1" style="left:18%;top:66%;">
+          <span class="map-dot"><img class="map-lock-img" src="assets/ui/map_lock.webp" alt="Bloqueado" /></span>
+          <span class="map-lbl">2 · Rua</span>
           <span class="map-tag">coleta externa</span>
         </div>
-        <div class="map-node locked" data-stage="2" style="left:50%;top:65%;">
-          <span class="map-dot">🔒</span>
-          <span class="map-lbl">Caminhão</span>
+        <div class="map-node locked" data-stage="2" style="left:52%;top:53%;">
+          <span class="map-dot"><img class="map-lock-img" src="assets/ui/map_lock.webp" alt="Bloqueado" /></span>
+          <span class="map-lbl">3 · Caminhão</span>
           <span class="map-tag">transporte</span>
         </div>
-        <div class="map-node locked" data-stage="3" style="left:70%;top:55%;">
-          <span class="map-dot">🔒</span>
-          <span class="map-lbl">Cooperativa</span>
-          <span class="map-tag">triagem</span>
+        <div class="map-node locked" data-stage="3" style="left:74%;top:44%;">
+          <span class="map-dot"><img class="map-lock-img" src="assets/ui/map_lock.webp" alt="Bloqueado" /></span>
+          <span class="map-lbl">4 · Cooperativa</span>
+          <span class="map-tag">triagem 60s</span>
         </div>
-        <div class="map-node boss-node locked" data-stage="4" style="left:35%;top:41%;">
-          <span class="map-dot">🔒</span>
-          <span class="map-lbl">Chefão</span>
+        <div class="map-node boss-node locked" data-stage="4" style="left:31%;top:26%;">
+          <span class="map-dot"><img class="map-lock-img" src="assets/ui/map_lock.webp" alt="Bloqueado" /></span>
+          <span class="map-lbl">5 · Chefão</span>
           <span class="map-tag">destino certo!</span>
         </div>
 
         <!-- Personagem MAIOR + Beija-flor caminhando pela trilha acesa até o próximo nó! -->
-        <div id="map-traveler" class="map-traveler" style="left:55%;top:87%;">
+        <div id="map-traveler" class="map-traveler" style="left:47%;top:84%;">
           <img id="map-traveler-hero" class="map-hero-img" src="assets/heroes/ze_coleta_idle.webp" alt="Herói no mapa" />
           <img id="map-traveler-bird" class="map-bird-img" src="assets/bird/beijaflor_fly1.webp" alt="Beija-flor guia" />
         </div>

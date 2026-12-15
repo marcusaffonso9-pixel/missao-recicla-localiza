@@ -355,9 +355,11 @@ window.GameEngine = (() => {
     const it = s.items[targetIdx];
     if (!it || it.x > W + 16) return false;
 
-    const beltMidY = Math.round(H * 0.52) + 37;
-    s.sortAnimTimer = 0.22;
-    const tx = chosenFraction === 'reciclavel' ? W * 0.18 : chosenFraction === 'organico' ? W * 0.50 : W * 0.82;
+    const beltMidY = Math.round(H * (isPortraitMode ? 0.50 : 0.48)) + Math.round((isPortraitMode ? 68 : 74) * 0.34);
+    s.sortAnimTimer = 0.25;
+    s.lastSortedBin = chosenFraction;
+    const tx = chosenFraction === 'reciclavel' ? W * 0.19 : chosenFraction === 'organico' ? W * 0.50 : W * 0.81;
+    const ty = H - 56;
 
     if (it.fraction === chosenFraction) {
       s.correct += 1;
@@ -391,7 +393,7 @@ window.GameEngine = (() => {
         sx: it.x,
         sy: beltMidY,
         tx,
-        ty: H - 24,
+        ty,
         t: 0,
         wrong: false,
       });
@@ -411,7 +413,7 @@ window.GameEngine = (() => {
         sx: it.x,
         sy: beltMidY,
         tx,
-        ty: H - 24,
+        ty,
         t: 0,
         wrong: true,
       });
@@ -2229,12 +2231,13 @@ window.GameEngine = (() => {
         const safeLane = allLanes[0];
 
         for (const l of chosen) {
-          const obType = Math.random() < 0.52 ? 'buraco' : 'saco_lixo';
+          const rObs = Math.random();
+          const obType = rObs < 0.44 ? 'buraco' : rObs < 0.80 ? 'saco_lixo' : 'cones_barreira';
           td.obstacles.push({
             lane: l,
             x: layout.lanes[l],
-            y: -46,
-            size: 46,
+            y: -48,
+            size: 50,
             type: obType,
           });
         }
@@ -2326,7 +2329,8 @@ window.GameEngine = (() => {
           td.invulnTimer = 1.5;
           state.shakeTimer = 0.28;
           spawnVfx('dust', td.truckX, layout.truckY, 76, 0.36);
-          addPopup(td.truckX, layout.truckY - 26, ob.type === 'buraco' ? '💥 BURACO!' : '⚠️ SACO NA PISTA!', '#FFFDE8', '#B91C1C');
+          const obMsg = ob.type === 'buraco' ? '💥 BURACO!' : ob.type === 'cones_barreira' ? '🚧 BARREIRA!' : '⚠️ SACO NA PISTA!';
+          addPopup(td.truckX, layout.truckY - 26, obMsg, '#FFFDE8', '#B91C1C');
           window.SoundFX.potholeHit();
           vibrate([35, 20, 35]);
 
@@ -2748,6 +2752,7 @@ window.GameEngine = (() => {
     }
 
     if (hero.y >= GROUND_Y - HERO_H) {
+      const impactVy = hero.vy;
       hero.y = GROUND_Y - HERO_H;
       hero.vy = 0;
       hero.jumpsUsed = 0;
@@ -2755,6 +2760,7 @@ window.GameEngine = (() => {
       if (wasAirborne) {
         hero.landTimer = 0.11;
         spawnVfx('dust', hero.x + HERO_W / 2, GROUND_Y - 12, 58, 0.34);
+        if (impactVy > 340) window.SoundFX.heroLand();
       }
     }
 
@@ -3127,15 +3133,15 @@ window.GameEngine = (() => {
           } else if (ent.type === 'coracao') {
             state.lives = Math.min(3, state.lives + 1);
             addPopup(ent.x + 14, ent.y, '+1 ❤️ VIDA!', '#FFFDE8', '#DC2626');
-            window.SoundFX.quizCorrect();
+            window.SoundFX.powerUpCollect();
           } else if (ent.type === 'ima') {
             state.magnetTimer = 5.0;
             addPopup(ent.x + 14, ent.y, '🧲 ÍMÃ 5s!', '#FFFDE8', '#FA551D');
-            window.SoundFX.quizCorrect();
+            window.SoundFX.powerUpCollect();
           } else if (ent.type === 'escudo') {
             state.shieldActive = true;
             addPopup(ent.x + 14, ent.y, '🛡️ ESCUDO!', '#FFFDE8', '#1B198C');
-            window.SoundFX.quizCorrect();
+            window.SoundFX.powerUpCollect();
           } else if (ent.type === 'estrela') {
             state.starTimer = 5.0;
             addPopup(ent.x + 14, ent.y, '⭐ INVENCÍVEL 5s!', '#FACC15', '#1B198C');
@@ -3242,10 +3248,6 @@ window.GameEngine = (() => {
           if (state.phaseItems && ent.type in state.phaseItems) {
             state.phaseItems[ent.type] += 1;
           }
-          // Na Fase 2B (Caminhão), cada reciclável empilha automaticamente no baú!
-          if (activePhaseCfg && activePhaseCfg.isTruckPhase && state.truck) {
-            state.truck.pileCount += 1;
-          }
           spawnBurst(ent.x + ent.size / 2, ent.y + ent.size / 2, '#FACC15', 8);
           spawnVfx('sparkle', ent.x + ent.size / 2, ent.y + ent.size / 2, 62, 0.34);
           addPopup(
@@ -3263,7 +3265,7 @@ window.GameEngine = (() => {
           if (state.fastBeltTimer <= 0.2) {
             state.fastBeltTimer = 2.0;
             addPopup(hero.x + 36, hero.y - 16, '⚡ ESTEIRA TURBO 2s!', '#38BDF8', '#0C4A6E');
-            window.SoundFX.comboUp();
+            window.SoundFX.turboBelt();
           }
           state.entities.splice(i, 1);
         } else if (state.starTimer > 0) {
@@ -3300,7 +3302,7 @@ window.GameEngine = (() => {
             hero.invulnTimer = 1.05;
             spawnVfx('sparkle', hero.x + HERO_W / 2, hero.y + HERO_H / 2, 92, 0.45);
             addPopup(hero.x + 28, hero.y - 12, '🌱 COMPOSTAGEM PROTEGEU!', '#86EFAC', '#14532D');
-            window.SoundFX.bossHit();
+            window.SoundFX.shieldAbsorb();
             vibrate(22);
             state.entities.splice(i, 1);
             continue;
@@ -3312,7 +3314,7 @@ window.GameEngine = (() => {
             hero.invulnTimer = 1.05;
             spawnBurst(hero.x + HERO_W / 2, hero.y + HERO_H / 2, '#38BDF8', 14);
             addPopup(hero.x + 28, hero.y - 12, '🛡️ PROTEGIDO!', '#FFFDE8', '#1B198C');
-            window.SoundFX.bossHit();
+            window.SoundFX.shieldAbsorb();
             vibrate(25);
             state.entities.splice(i, 1);
             continue;

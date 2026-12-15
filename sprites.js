@@ -139,7 +139,7 @@ window.Sprites = (() => {
     cheer: loadImg('assets/bird/beijaflor_cheer.webp'),
   };
 
-  // 8. Chefão em 6 poses
+  // 8. Chefão em 6 poses + Escudo ilustrado do Ato 2
   const bossPoses = {
     idle: loadImg('assets/boss/boss_idle.webp'),
     throw: loadImg('assets/boss/boss_throw.webp'),
@@ -147,6 +147,40 @@ window.Sprites = (() => {
     roar: loadImg('assets/boss/boss_roar.webp'),
     hurt: loadImg('assets/boss/boss_hurt.webp'),
     defeated: loadImg('assets/boss/boss_defeated.webp'),
+    shield: loadImg('assets/boss/boss_shield.webp'),
+  };
+
+  // 8B. Obstáculos físicos ilustrados (F1 Sede, F2A Rua, F3 Galpão)
+  const physicalImages = {
+    cone: loadImg('assets/obstacles/f1_cone.webp'),
+    puddle: loadImg('assets/obstacles/f1_puddle.webp'),
+    cart: loadImg('assets/obstacles/f1_cart.webp'),
+    door: loadImg('assets/obstacles/f1_door.webp'),
+    cone_barricade: loadImg('assets/obstacles/f2_barricade.webp'),
+    manhole: loadImg('assets/obstacles/f2_manhole.webp'),
+    bike: loadImg('assets/obstacles/f2_bike.webp'),
+    branch: loadImg('assets/obstacles/f2_branch.webp'),
+    forklift_high: loadImg('assets/obstacles/f3_forklift_ground.webp'),
+    forklift_low: loadImg('assets/obstacles/f3_forklift_aerial.webp'),
+    fast_belt: loadImg('assets/obstacles/f3_fast_belt.webp'),
+  };
+
+  // 8C. Obstáculos e pórtico da pista top-down (Fase 2B)
+  const topDownImages = {
+    buraco: loadImg('assets/obstacles/td_buraco.webp'),
+    saco_lixo: loadImg('assets/obstacles/td_sacos.webp'),
+    cones_barreira: loadImg('assets/obstacles/td_cones.webp'),
+    checkpoint: loadImg('assets/obstacles/td_checkpoint.webp'),
+  };
+
+  // 8D. Kit ilustrado da Triagem de 60s (esteira, cooperados e 3 baias)
+  const sortingImages = {
+    belt: loadImg('assets/sorting/belt.webp'),
+    worker_male: loadImg('assets/sorting/worker_male.webp'),
+    worker_female: loadImg('assets/sorting/worker_female.webp'),
+    bin_reciclavel: loadImg('assets/sorting/bin_reciclavel.webp'),
+    bin_compostagem: loadImg('assets/sorting/bin_compostagem.webp'),
+    bin_rejeito: loadImg('assets/sorting/bin_rejeito.webp'),
   };
 
   // 9. Fundos oficiais
@@ -961,16 +995,16 @@ window.Sprites = (() => {
 
   /**
    * Geometria compartilhada das 3 faixas da Fase 2B (Caminhão Top-Down)
-   * As texturas 1024x1024 têm o asfalto centralizado em x = 0.356..0.644 (largura útil 0.288).
+   * As novas pistas HD 1280x1280 (urbana e rural) têm o asfalto alinhado em x = 0.370..0.630 (largura 0.260).
    */
   function getTopDownRoadLayout(W, H) {
     const isPortrait = H > W * 1.08;
-    const srcSpan = isPortrait ? 0.54 : 0.78;
+    const srcSpan = isPortrait ? 0.50 : 0.72;
     const srcX0 = (1 - srcSpan) / 2;
     const tileH = Math.round(W / srcSpan); // 1:1 perfeito — ZERO deformação!
 
-    const roadLeftNorm = (0.356 - srcX0) / srcSpan;
-    const roadRightNorm = (0.644 - srcX0) / srcSpan;
+    const roadLeftNorm = (0.370 - srcX0) / srcSpan;
+    const roadRightNorm = (0.630 - srcX0) / srcSpan;
     const roadLeft = Math.round(W * roadLeftNorm);
     const roadRight = Math.round(W * roadRightNorm);
     const roadW = Math.max(150, roadRight - roadLeft);
@@ -1021,59 +1055,47 @@ window.Sprites = (() => {
   function drawTopDownObstacle(ctx, ob, animTime) {
     const cx = ob.x;
     const cy = ob.y;
-    const sz = ob.size || 48;
+    const sz = ob.size || 50;
     ctx.save();
     if (ob.type === 'buraco') {
-      // Buraco no asfalto de altíssimo contraste (borda clara + interior escuro + faixa laranja alerta)
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+      const img = topDownImages.buraco;
+      if (isReady(img)) {
+        const dw = sz * 1.18;
+        const dh = dw * (img.naturalHeight / img.naturalWidth);
+        ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+      } else {
+        ctx.fillStyle = '#111827';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, sz * 0.45, sz * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (ob.type === 'cones_barreira') {
+      const img = topDownImages.cones_barreira;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
       ctx.beginPath();
-      ctx.ellipse(cx + 2, cy + 4, sz * 0.54, sz * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 3, cy + 5, sz * 0.56, sz * 0.22, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.fillStyle = '#CBD5E1';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, sz * 0.50, sz * 0.33, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#111827';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 2, sz * 0.40, sz * 0.25, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Trincas e marcação laranja para leitura imediata no celular
-      ctx.strokeStyle = '#FA551D';
-      ctx.lineWidth = 2.6;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, sz * 0.53, sz * 0.36, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = '#FACC15';
-      ctx.font = '900 13px "Anton", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('!', cx, cy + 1);
+      if (isReady(img)) {
+        const dw = sz * 1.24;
+        const dh = dw * (img.naturalHeight / img.naturalWidth);
+        ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+      }
     } else {
-      // Saco de lixo / rejeito na pista com halo vermelho pulsante
-      const pulse = 1 + Math.sin(animTime * 9 + cy * 0.04) * 0.07;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-      ctx.beginPath();
-      ctx.ellipse(cx + 3, cy + sz * 0.28, sz * 0.42, sz * 0.18, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, sz * 0.62 * pulse);
-      grad.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
+      // Amontoado de sacos de lixo vistos de cima (90°) com halo vermelho suave
+      const pulse = 1 + Math.sin(animTime * 9 + cy * 0.04) * 0.06;
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, sz * 0.66 * pulse);
+      grad.addColorStop(0, 'rgba(239, 68, 68, 0.38)');
       grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(cx, cy, sz * 0.62 * pulse, 0, Math.PI * 2);
+      ctx.arc(cx, cy, sz * 0.66 * pulse, 0, Math.PI * 2);
       ctx.fill();
 
-      const img = hazardImages.rejeito;
+      const img = topDownImages.saco_lixo || hazardImages.rejeito;
       if (isReady(img)) {
-        const ds = sz * 1.06;
-        ctx.drawImage(img, cx - ds / 2, cy - ds / 2, ds, ds);
+        const dw = sz * 1.16;
+        const dh = dw * (img.naturalHeight / img.naturalWidth);
+        ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
       } else {
         ctx.fillStyle = '#1F2937';
         ctx.beginPath();
@@ -1097,38 +1119,28 @@ window.Sprites = (() => {
       drawVerticalScrollingRoad(ctx, bgImages.f2b_rural_topdown, W, H, layout, td.scrollY, ruralAlpha);
     }
 
-    // Faixa sutil de guia das 3 faixas para leitura cristalina em velocidade alta
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 253, 232, 0.14)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 16]);
-    for (let i = 1; i <= 2; i++) {
-      const lx = layout.roadLeft + layout.laneW * i;
-      ctx.beginPath();
-      ctx.moveTo(lx, 0);
-      ctx.lineTo(lx, H);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // 2. Pórtico de Checkpoint na metade do trajeto (4,0 km · Urbano → Rural)
-    if (td.checkpointBannerY !== null && td.checkpointBannerY > -60 && td.checkpointBannerY < H + 60) {
+    // 2. Pórtico de Checkpoint ilustrado na metade do trajeto (4,0 km · Urbano → Rural)
+    if (td.checkpointBannerY !== null && td.checkpointBannerY > -70 && td.checkpointBannerY < H + 70) {
       const cy = td.checkpointBannerY;
       ctx.save();
-      ctx.fillStyle = 'rgba(200, 206, 74, 0.22)';
-      ctx.fillRect(layout.roadLeft, cy - 12, layout.roadW, 24);
-      ctx.fillStyle = '#273E24';
+      const gateImg = topDownImages.checkpoint;
+      if (isReady(gateImg)) {
+        const gw = layout.roadW + 34;
+        const gh = Math.max(26, gw * (gateImg.naturalHeight / gateImg.naturalWidth));
+        ctx.drawImage(gateImg, layout.roadLeft - 17, cy - gh / 2, gw, gh);
+      }
+      ctx.fillStyle = 'rgba(39, 62, 36, 0.92)';
       ctx.strokeStyle = '#C8CE4A';
-      ctx.lineWidth = 3;
-      roundRect(ctx, layout.roadLeft - 10, cy - 16, layout.roadW + 20, 32, 10);
+      ctx.lineWidth = 2;
+      const bw = Math.min(layout.roadW + 10, 224);
+      roundRect(ctx, layout.roadLeft + (layout.roadW - bw) / 2, cy - 32, bw, 22, 999);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#FFFDE8';
-      ctx.font = '400 14px "Anton", sans-serif';
+      ctx.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🚩 CHECKPOINT · 4,0 KM · ESTRADA RURAL', layout.roadLeft + layout.roadW / 2, cy + 1);
+      ctx.fillText('🚩 CHECKPOINT · 4,0 KM · RURAL', layout.roadLeft + layout.roadW / 2, cy - 21);
       ctx.restore();
     }
 
@@ -1225,7 +1237,7 @@ window.Sprites = (() => {
   }
 
   /**
-   * Obstáculos físicos distintos dos itens (ZERO anel/halo — leitura imediata de "desvie!")
+   * Obstáculos físicos ilustrados (alinhados pela base no chão ou faixa aérea — ZERO anel/halo!)
    */
   function drawPhysicalObstacle(ctx, ent, groundY, animTime) {
     const t = ent.type;
@@ -1235,218 +1247,162 @@ window.Sprites = (() => {
     const h = ent.h || ent.size;
     const cx = x + w / 2;
 
+    const drawBottomAligned = (img, targetW, targetH, offsetY = 0) => {
+      if (!isReady(img)) return false;
+      const ar = img.naturalWidth / Math.max(1, img.naturalHeight);
+      let dw = targetW;
+      let dh = dw / ar;
+      if (dh > targetH) {
+        dh = targetH;
+        dw = dh * ar;
+      }
+      ctx.drawImage(img, cx - dw / 2, groundY - dh + offsetY, dw, dh);
+      return true;
+    };
+
+    const drawBoxFit = (img, bx, by, bw, bh) => {
+      if (!isReady(img)) return false;
+      const ar = img.naturalWidth / Math.max(1, img.naturalHeight);
+      let dw = bw;
+      let dh = dw / ar;
+      if (dh > bh) {
+        dh = bh;
+        dw = dh * ar;
+      }
+      ctx.drawImage(img, bx + (bw - dw) / 2, by + (bh - dh) / 2, dw, dh);
+      return true;
+    };
+
     ctx.save();
 
-    if (t === 'cone' || t === 'cone_barricade') {
-      // Cone de sinalização (+ cavalete de obra na Rua)
-      if (t === 'cone_barricade') {
-        // Cavalete listrado laranja/branco
-        ctx.fillStyle = '#1E293B';
-        ctx.fillRect(x + 4, y + h * 0.35, 6, h * 0.65);
-        ctx.fillRect(x + w - 10, y + h * 0.35, 6, h * 0.65);
+    if (t === 'cone') {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY - 1, w * 0.5, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (!drawBottomAligned(physicalImages.cone, w * 1.15, h * 1.12, 2)) {
         ctx.fillStyle = '#FA551D';
-        roundRect(ctx, x, y + h * 0.22, w, h * 0.34, 4);
+        roundRect(ctx, x, y, w, h, 4);
         ctx.fill();
-        ctx.fillStyle = '#FFFDE8';
-        ctx.fillRect(x + 8, y + h * 0.22, 12, h * 0.34);
-        ctx.fillRect(x + w - 22, y + h * 0.22, 12, h * 0.34);
-        ctx.strokeStyle = '#1E293B';
-        ctx.lineWidth = 2;
-        roundRect(ctx, x, y + h * 0.22, w, h * 0.34, 4);
-        ctx.stroke();
       }
-      // Cone laranja com faixas refletivas brancas
-      const coneCx = t === 'cone_barricade' ? x + w * 0.8 : cx;
-      const coneW = t === 'cone_barricade' ? w * 0.38 : w * 0.78;
-      ctx.fillStyle = '#1E293B';
-      roundRect(ctx, coneCx - coneW * 0.56, y + h - 9, coneW * 1.12, 9, 3);
-      ctx.fill();
-      ctx.fillStyle = '#FA551D';
+    } else if (t === 'cone_barricade') {
+      ctx.fillStyle = 'rgba(0,0,0,0.24)';
       ctx.beginPath();
-      ctx.moveTo(coneCx - coneW * 0.42, y + h - 8);
-      ctx.lineTo(coneCx - coneW * 0.12, y + 6);
-      ctx.lineTo(coneCx + coneW * 0.12, y + 6);
-      ctx.lineTo(coneCx + coneW * 0.42, y + h - 8);
-      ctx.closePath();
+      ctx.ellipse(cx, groundY - 1, w * 0.56, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#1E293B';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      // Faixa branca refletiva
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(coneCx - coneW * 0.26, y + h * 0.44, coneW * 0.52, 8);
+      if (!drawBottomAligned(physicalImages.cone_barricade, w * 1.24, h * 1.22, 3)) {
+        ctx.fillStyle = '#FA551D';
+        roundRect(ctx, x, y, w, h, 4);
+        ctx.fill();
+      }
     } else if (t === 'puddle') {
-      // Poça d'água no pátio (escorregadia — perde combo, não tira coração na 1ª vez!)
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
-      ctx.strokeStyle = '#E0F2FE';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.ellipse(cx, groundY - 5, w * 0.54, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Ondinhas de brilho
-      const r = 6 + (animTime * 20) % 16;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(cx - 8, groundY - 6, r, r * 0.3, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      // Poça d'água ilustrada com cavalete amarelo de gota (escorrega na 1ª vez sem tirar coração!)
+      if (!drawBottomAligned(physicalImages.puddle, w * 1.35, 54, 6)) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+        ctx.beginPath();
+        ctx.ellipse(cx, groundY - 5, w * 0.54, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (t === 'cart') {
-      // Carrinho de limpeza atravessando (balde amarelo + rodinhas + cabo)
-      ctx.fillStyle = '#334155';
-      roundRect(ctx, x + 4, y + h - 18, w - 8, 12, 4);
-      ctx.fill();
-      ctx.fillStyle = '#FACC15';
-      ctx.strokeStyle = '#1E293B';
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, x + 10, y + 10, w - 20, h - 26, 6);
-      ctx.fill();
-      ctx.stroke();
-      // Alça/cabo lateral
-      ctx.strokeStyle = '#94A3B8';
-      ctx.lineWidth = 4;
+      const bob = Math.abs(Math.sin(animTime * 10 + x * 0.03)) * 1.5;
+      ctx.fillStyle = 'rgba(0,0,0,0.24)';
       ctx.beginPath();
-      ctx.moveTo(x + w - 10, y + h - 16);
-      ctx.lineTo(x + w - 4, y + 2);
-      ctx.stroke();
-      // Rodinhas
-      ctx.fillStyle = '#0F172A';
-      ctx.beginPath();
-      ctx.arc(x + 14, y + h - 5, 6, 0, Math.PI * 2);
-      ctx.arc(x + w - 14, y + h - 5, 6, 0, Math.PI * 2);
+      ctx.ellipse(cx, groundY - 1, w * 0.48, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
+      if (!drawBottomAligned(physicalImages.cart, w * 1.18, h * 1.24, 2 - bob)) {
+        ctx.fillStyle = '#FACC15';
+        roundRect(ctx, x, y, w, h, 6);
+        ctx.fill();
+      }
     } else if (t === 'door') {
-      // Porta de vidro abrindo/fechando com sinalização de timing!
+      // Porta deslizante de vidro ilustrada abrindo/fechando com sinalização clara!
       const openFrac = ent.doorOpenFrac || 0;
-      const panelH = Math.max(10, h * (1 - openFrac));
-      ctx.fillStyle = openFrac > 0.65 ? 'rgba(34, 197, 94, 0.25)' : 'rgba(147, 197, 253, 0.68)';
-      ctx.strokeStyle = openFrac > 0.65 ? '#22C55E' : '#1E3A8A';
-      ctx.lineWidth = 3;
-      roundRect(ctx, x + 6, y, w - 12, panelH, 6);
-      ctx.fill();
-      ctx.stroke();
-      // Reflexo diagonal no vidro
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(x + 12, y + 8);
-      ctx.lineTo(x + w - 16, y + Math.min(panelH - 6, 28));
-      ctx.stroke();
+      const isOpen = openFrac > 0.65;
+      ctx.globalAlpha = isOpen ? 0.32 : 0.96;
+      const slideUp = openFrac * (h * 0.35);
+      if (!drawBottomAligned(physicalImages.door, w * 1.75, h * 1.16, 2 - slideUp)) {
+        ctx.fillStyle = isOpen ? 'rgba(34,197,94,0.25)' : 'rgba(147,197,253,0.68)';
+        roundRect(ctx, x, y, w, h, 6);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (isOpen) {
+        ctx.fillStyle = '#16A34A';
+        ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ABERTA ✓', cx, y - 6);
+      }
     } else if (t === 'manhole') {
-      // Bueiro aberto na rua (vão largo -> SUPER PULO!)
-      ctx.fillStyle = '#0F172A';
-      ctx.strokeStyle = '#FACC15';
-      ctx.lineWidth = 3;
-      roundRect(ctx, x + 6, groundY - 8, w - 12, 16, 6);
-      ctx.fill();
-      ctx.stroke();
-      // Cones pequenos nas duas bordas + alerta "2×!"
-      ctx.fillStyle = '#FA551D';
-      ctx.beginPath();
-      ctx.moveTo(x, groundY - 2);
-      ctx.lineTo(x + 8, groundY - 22);
-      ctx.lineTo(x + 16, groundY - 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(x + w - 16, groundY - 2);
-      ctx.lineTo(x + w - 8, groundY - 22);
-      ctx.lineTo(x + w, groundY - 2);
-      ctx.fill();
+      // Bueiro aberto ilustrado na rua (vão largo -> SUPER PULO!)
+      if (!drawBottomAligned(physicalImages.manhole, w * 1.25, 48, 8)) {
+        ctx.fillStyle = '#0F172A';
+        roundRect(ctx, x + 6, groundY - 8, w - 12, 16, 6);
+        ctx.fill();
+      }
       ctx.fillStyle = '#FACC15';
       ctx.strokeStyle = '#1E293B';
       ctx.lineWidth = 3;
-      ctx.font = '900 12px "Anton", sans-serif';
+      ctx.font = '900 11.5px "Anton", sans-serif';
       ctx.textAlign = 'center';
-      ctx.strokeText('🚀 2× PULE!', cx, groundY - 26);
-      ctx.fillText('🚀 2× PULE!', cx, groundY - 26);
+      ctx.strokeText('🚀 2× PULE!', cx, groundY - 38);
+      ctx.fillText('🚀 2× PULE!', cx, groundY - 38);
     } else if (t === 'bike') {
-      // Bicicleta passando na faixa aérea da ciclovia (ABAIXAR!)
-      const wheelR = 14;
-      const wy = y + h - wheelR - 2;
-      ctx.strokeStyle = '#1E293B';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(x + 16, wy, wheelR, 0, Math.PI * 2);
-      ctx.arc(x + w - 16, wy, wheelR, 0, Math.PI * 2);
-      ctx.stroke();
-      // Quadro laranja-lima da bike
-      ctx.strokeStyle = '#FA551D';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(x + 16, wy);
-      ctx.lineTo(cx, y + 14);
-      ctx.lineTo(x + w - 16, wy);
-      ctx.lineTo(x + 28, wy);
-      ctx.closePath();
-      ctx.stroke();
-      // Sinalização abaixo
-      ctx.fillStyle = '#1B198C';
+      // Ciclista ilustrado passando na faixa aérea (ABAIXAR!)
+      const bob = Math.sin(animTime * 11 + x * 0.04) * 2;
+      if (!drawBoxFit(physicalImages.bike, x - 6, y - 14 + bob, w + 12, h + 22)) {
+        ctx.fillStyle = '#FA551D';
+        roundRect(ctx, x, y, w, h, 8);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#FFFDE8';
+      ctx.strokeStyle = '#1B198C';
+      ctx.lineWidth = 3;
       ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('🚲 ABAIXE!', cx, y + h + 12);
+      ctx.strokeText('⬇ ABAIXE!', cx, y + h + 13);
+      ctx.fillText('⬇ ABAIXE!', cx, y + h + 13);
     } else if (t === 'branch') {
-      // Galho baixo de árvore na rua (ABAIXAR!)
-      ctx.strokeStyle = '#713F12';
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x + w + 8, y + 10);
-      ctx.quadraticCurveTo(cx, y + h * 0.65, x + 6, y + h - 8);
-      ctx.stroke();
-      ctx.fillStyle = '#15803D';
-      for (let i = 0; i < 4; i++) {
-        ctx.beginPath();
-        ctx.ellipse(x + 14 + i * 16, y + h * 0.48 + (i % 2) * 8, 14, 10, -0.2, 0, Math.PI * 2);
+      // Galho baixo de árvore do cerrado ilustrado (ABAIXAR!)
+      const sway = Math.sin(animTime * 4 + x * 0.02) * 2;
+      if (!drawBoxFit(physicalImages.branch, x - 14, y - 18 + sway, w + 28, h + 26)) {
+        ctx.fillStyle = '#15803D';
+        roundRect(ctx, x, y, w, h, 8);
         ctx.fill();
       }
-      ctx.fillStyle = '#22C55E';
-      ctx.beginPath();
-      ctx.ellipse(cx, y + h * 0.36, 16, 9, 0.15, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (t === 'sliding_crate' || t === 'tipping_stack') {
-      // Caixa deslizando ou pilha tombando dentro do caminhão
-      const tilt = t === 'tipping_stack' ? Math.sin(animTime * 8) * 0.16 - 0.12 : 0;
-      ctx.translate(cx, y + h);
-      ctx.rotate(tilt);
-      ctx.fillStyle = '#92400E';
-      ctx.strokeStyle = '#DC2626';
+      ctx.fillStyle = '#FFFDE8';
+      ctx.strokeStyle = '#14532D';
       ctx.lineWidth = 3;
-      roundRect(ctx, -w / 2, -h, w, h, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#FDE68A';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-w / 2 + 6, -h + 6);
-      ctx.lineTo(w / 2 - 6, -6);
-      ctx.moveTo(w / 2 - 6, -h + 6);
-      ctx.lineTo(-w / 2 + 6, -6);
-      ctx.stroke();
+      ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeText('⬇ ABAIXE!', cx, y + h + 13);
+      ctx.fillText('⬇ ABAIXE!', cx, y + h + 13);
     } else if (t === 'forklift_low') {
-      // Empilhadeira passando com garfo na altura aérea (ABAIXAR!)
-      ctx.fillStyle = '#F59E0B';
-      ctx.strokeStyle = '#1E293B';
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, x + w * 0.35, y + 4, w * 0.65, h - 8, 6);
-      ctx.fill();
-      ctx.stroke();
-      // Garfos metálicos para a esquerda
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(x, y + h - 14, w * 0.42, 7);
-      ctx.fillRect(x + w * 0.34, y, 7, h - 6);
+      // Empilhadeira com garfo erguido no alto (passar agachado por baixo do pallet!)
+      const bob = Math.sin(animTime * 9) * 1.2;
+      if (!drawBoxFit(physicalImages.forklift_low, x - 14, y - 18 + bob, w + 36, h + 38)) {
+        ctx.fillStyle = '#F59E0B';
+        roundRect(ctx, x, y, w, h, 6);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#FFFDE8';
+      ctx.strokeStyle = '#9A3412';
+      ctx.lineWidth = 3;
+      ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeText('⬇ ABAIXE!', cx, y + h + 13);
+      ctx.fillText('⬇ ABAIXE!', cx, y + h + 13);
     } else if (t === 'forklift_high') {
       // Empilhadeira no chão carregando fardo baixo (PULAR!)
-      ctx.fillStyle = '#EA580C';
-      ctx.strokeStyle = '#1E293B';
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, x + 2, y + 6, w - 4, h - 14, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#0F172A';
+      const bob = Math.abs(Math.sin(animTime * 11)) * 1.4;
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
       ctx.beginPath();
-      ctx.arc(x + 14, y + h - 6, 7, 0, Math.PI * 2);
-      ctx.arc(x + w - 14, y + h - 6, 7, 0, Math.PI * 2);
+      ctx.ellipse(cx, groundY - 1, w * 0.62, 6, 0, 0, Math.PI * 2);
       ctx.fill();
+      if (!drawBottomAligned(physicalImages.forklift_high, w * 1.48, h * 1.36, 2 - bob)) {
+        ctx.fillStyle = '#EA580C';
+        roundRect(ctx, x, y, w, h, 6);
+        ctx.fill();
+      }
     } else if (t === 'falling_bale') {
       // Sombra de aviso pulsante no chão + fardo caindo da prateleira!
       const pulse = 1 + Math.sin(animTime * 16) * 0.14;
@@ -1469,19 +1425,19 @@ window.Sprites = (() => {
         }
       }
     } else if (t === 'fast_belt') {
-      // Esteira rápida no chão (acelera o herói por 2s — sem dano!)
-      ctx.fillStyle = '#0EA5E9';
-      ctx.strokeStyle = '#E0F2FE';
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, x, groundY - 10, w, 12, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#FFFDE8';
-      ctx.font = '900 11px sans-serif';
-      const off = (animTime * 70) % 20;
-      for (let gx = x + 6 + off; gx < x + w - 10; gx += 20) {
-        ctx.fillText('»', gx, groundY - 1);
+      // Esteira turbo de piso ilustrada (acelera o herói por 2s — sem dano!)
+      if (!drawBottomAligned(physicalImages.fast_belt, w * 1.28, 42, 4)) {
+        ctx.fillStyle = '#0EA5E9';
+        roundRect(ctx, x, groundY - 12, w, 12, 6);
+        ctx.fill();
       }
+      ctx.fillStyle = '#FACC15';
+      ctx.strokeStyle = '#1B198C';
+      ctx.lineWidth = 2.5;
+      ctx.font = '900 10.5px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeText('⚡ TURBO »', cx, groundY - 38);
+      ctx.fillText('⚡ TURBO »', cx, groundY - 38);
     } else if (t === 'tipping_bags') {
       // Pilha de big bags tombando devagar (PULAR no timing!)
       const tilt = ent.tipAngle || -0.25;
@@ -1491,11 +1447,8 @@ window.Sprites = (() => {
         ctx.drawImage(platformImages.bigbag, -w / 2, -h, w, h);
       } else {
         ctx.fillStyle = '#E2E8F0';
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 2.5;
         roundRect(ctx, -w / 2, -h, w, h, 8);
         ctx.fill();
-        ctx.stroke();
       }
     }
 
@@ -1503,14 +1456,14 @@ window.Sprites = (() => {
   }
 
   /**
-   * Fase 3 — Etapa central de TRIAGEM NA ESTEIRA (~20s):
-   * Herói ao lado da esteira, cooperados ao fundo, materiais vindo um a um com anel/halo!
+   * Etapa Especial de TRIAGEM NA ESTEIRA (60s):
+   * Cooperados ilustrados sorrindo atrás da esteira industrial, herói ao lado e as 3 caçambas/baias na base!
    */
   function drawSortingStage(ctx, W, H, groundY, animTime, sorting, heroId, bird) {
     ctx.save();
     // Fundo real do galpão de triagem
     drawScrollingSquareBg(ctx, bgImages.f3_triagem, W, H, groundY, 0, 1, 0.77);
-    ctx.fillStyle = 'rgba(18, 30, 20, 0.24)';
+    ctx.fillStyle = 'rgba(18, 30, 20, 0.22)';
     ctx.fillRect(0, 0, W, H);
 
     // Piso do galpão
@@ -1520,45 +1473,52 @@ window.Sprites = (() => {
     ctx.fillStyle = gGrad;
     ctx.fillRect(0, groundY, W, H - groundY);
 
-    // Cooperados trabalhando ao fundo (silhuetas animadas)
-    ctx.fillStyle = 'rgba(39, 62, 36, 0.45)';
-    for (let i = 0; i < 3; i++) {
-      const wx = W * (0.28 + i * 0.24);
-      const bob = Math.sin(animTime * 4 + i * 1.4) * 3;
-      ctx.beginPath();
-      ctx.arc(wx, groundY - 122 + bob, 11, 0, Math.PI * 2);
-      ctx.fill();
-      roundRect(ctx, wx - 13, groundY - 110 + bob, 26, 42, 7);
-      ctx.fill();
+    const isPortrait = H > W * 1.08;
+    const beltY = Math.round(H * (isPortrait ? 0.50 : 0.48));
+    const beltH = isPortrait ? 68 : 74;
+
+    // Cooperados ilustrados + Herói escolhido trabalhando juntos atrás da esteira!
+    const wSize = isPortrait ? 90 : 106;
+    const wY = beltY - wSize * 0.74;
+    const bob1 = Math.sin(animTime * 4.2) * 3;
+    const bob2 = Math.sin(animTime * 4.2 + 1.8) * 3;
+    const heroActiveImg = (heroImages[heroId === 'maria_latinha' ? 'maria_latinha' : 'ze_coleta'] || heroImages.ze_coleta)[
+      sorting.perfectCelebration > 0 ? 'celebrate' : sorting.sortAnimTimer > 0 ? 'throw' : 'idle'
+    ];
+    if (isReady(heroActiveImg)) {
+      const hDrawH = wSize * 1.18;
+      const hDrawW = hDrawH * (heroActiveImg.naturalWidth / Math.max(1, heroActiveImg.naturalHeight));
+      ctx.drawImage(heroActiveImg, W * 0.14 - hDrawW / 2, beltY - hDrawH * 0.56 + bob1 * 0.6, hDrawW, hDrawH);
+    }
+    if (isReady(sortingImages.worker_male)) {
+      const mw = wSize * (sortingImages.worker_male.naturalWidth / sortingImages.worker_male.naturalHeight);
+      ctx.drawImage(sortingImages.worker_male, W * 0.34 - mw / 2, wY + bob1, mw, wSize);
+    }
+    if (isReady(sortingImages.worker_female)) {
+      const fw = wSize * (sortingImages.worker_female.naturalWidth / sortingImages.worker_female.naturalHeight);
+      ctx.drawImage(sortingImages.worker_female, W * 0.78 - fw / 2, wY + bob2, fw, wSize);
     }
 
-    // Herói pronto ao lado esquerdo da esteira!
-    drawHero(ctx, heroId, Math.max(14, W * 0.06), groundY - 110, 68, 102, groundY, {
-      animTime,
-      isIdle: true,
-      celebrating: sorting.perfectCelebration > 0,
-      throwAnimTimer: sorting.sortAnimTimer || 0,
-    });
+    // Esteira industrial ilustrada em primeiro plano!
+    if (isReady(sortingImages.belt)) {
+      const beltDrawH = Math.round(beltH * 1.48);
+      ctx.drawImage(sortingImages.belt, -12, beltY - 12, W + 24, beltDrawH);
+    } else {
+      ctx.fillStyle = '#1E293B';
+      ctx.fillRect(0, beltY, W, beltH);
+      ctx.fillStyle = '#EAB308';
+      ctx.fillRect(0, beltY, W, 5);
+      ctx.fillRect(0, beltY + beltH - 5, W, 5);
+    }
 
-    // Esteira principal em primeiro plano (horizontal, bem legível no celular!)
-    const beltY = Math.round(H * 0.52);
-    const beltH = 74;
-    ctx.fillStyle = '#1E293B';
-    ctx.fillRect(0, beltY, W, beltH);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(0, beltY + 8, W, beltH - 16);
-    ctx.fillStyle = '#EAB308';
-    ctx.fillRect(0, beltY, W, 5);
-    ctx.fillRect(0, beltY + beltH - 5, W, 5);
-
-    // Rolos / setas animadas da esteira correndo da direita para a esquerda
-    const step = 44;
+    // Setas sutis animadas correndo sobre a cinta escura da esteira (sensação de movimento contínuo!)
+    const step = 46;
     const off = ((animTime * sorting.beltSpeed * 0.7) % step);
-    ctx.fillStyle = 'rgba(255, 253, 232, 0.28)';
-    ctx.font = '900 18px sans-serif';
+    ctx.fillStyle = 'rgba(255, 253, 232, 0.26)';
+    ctx.font = '900 16px sans-serif';
     ctx.textBaseline = 'middle';
     for (let x = W + step - off; x > -step; x -= step) {
-      ctx.fillText('◂', x, beltY + beltH / 2);
+      ctx.fillText('◂', x, beltY + beltH * 0.34);
     }
 
     // Zona alvo de triagem (destaca o item atual que precisa ir para a baia!)
@@ -1568,22 +1528,48 @@ window.Sprites = (() => {
     ctx.strokeStyle = '#FACC15';
     ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
     ctx.lineWidth = 3.5;
-    const zW = 92 * pulse;
-    const zH = 92 * pulse;
-    roundRect(ctx, zoneX - zW / 2, beltY + beltH / 2 - zH / 2, zW, zH, 16);
+    const zW = 86 * pulse;
+    const zH = 82 * pulse;
+    roundRect(ctx, zoneX - zW / 2, beltY + beltH * 0.34 - zH / 2, zW, zH, 16);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#FFFDE8';
+    ctx.strokeStyle = '#273E24';
+    ctx.lineWidth = 3;
     ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('TOQUE NA BAIA!', zoneX, beltY - 12);
+    ctx.strokeText('TOQUE NA BAIA!', zoneX, beltY - 16);
+    ctx.fillText('TOQUE NA BAIA!', zoneX, beltY - 16);
     ctx.restore();
+
+    // 3 Caçambas / Baias Coletoras Ilustradas perfeitamente niveladas na base recebendo os materiais!
+    const bins = [
+      { key: 'reciclavel', img: sortingImages.bin_reciclavel, x: W * 0.19, glow: '#FA551D' },
+      { key: 'organico',   img: sortingImages.bin_compostagem, x: W * 0.50, glow: '#22C55E' },
+      { key: 'rejeito',    img: sortingImages.bin_rejeito,     x: W * 0.81, glow: '#EF4444' },
+    ];
+    const binH = isPortrait ? Math.min(92, Math.max(66, (H - (beltY + beltH)) * 0.52)) : Math.min(94, Math.max(66, (H - (beltY + beltH)) * 0.58));
+    const binBottomY = H - (isPortrait ? 14 : 10);
+    for (const b of bins) {
+      const hitPulse = sorting.lastSortedBin === b.key && sorting.sortAnimTimer > 0
+        ? 1 + Math.sin((sorting.sortAnimTimer / 0.25) * Math.PI) * 0.12
+        : 1;
+      if (isReady(b.img)) {
+        const bw = binH * 1.05 * hitPulse;
+        const bh = binH * hitPulse;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(b.x, binBottomY - 2, bw * 0.42, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.drawImage(b.img, b.x - bw / 2, binBottomY - bh, bw, bh);
+      }
+    }
 
     // Itens correndo na esteira (com seus anéis/halos oficiais!)
     const itemSz = 56;
     for (const it of sorting.items) {
       const ix = it.x - itemSz / 2;
-      const iy = beltY + beltH / 2 - itemSz / 2;
+      const iy = beltY + beltH * 0.34 - itemSz / 2;
       if (it.fraction === 'reciclavel') {
         drawCollectible(ctx, it.type, ix, iy, itemSz, animTime);
       } else if (it.fraction === 'organico') {
@@ -1593,10 +1579,10 @@ window.Sprites = (() => {
       }
     }
 
-    // Itens recém-separados voando para a baia escolhida (verde acerto ou vermelho erro sem punição dura!)
+    // Itens recém-separados voando em arco para a caçamba/baia escolhida!
     for (const fl of sorting.flying) {
       const fx = fl.sx + (fl.tx - fl.sx) * fl.t;
-      const fy = fl.sy + (fl.ty - fl.sy) * fl.t - Math.sin(fl.t * Math.PI) * 55;
+      const fy = fl.sy + (fl.ty - fl.sy) * fl.t - Math.sin(fl.t * Math.PI) * 58;
       if (fl.wrong) {
         ctx.save();
         ctx.globalAlpha = 0.72;
@@ -1947,33 +1933,49 @@ window.Sprites = (() => {
       ctx.drawImage(poseImg, drawX, drawY, drawW, drawH);
     }
 
-    // ESCUDO DE SACO (Ato 2): barreira visual inconfundível bloqueando arremessos por 2s!
+    // ESCUDO DE SUCATA ILUSTRADO (Ato 2): barreira robusta bloqueando arremessos por 2,6s!
     if (bagShieldActive) {
       ctx.save();
-      const sx = drawX - 10;
-      const sy = drawY + drawH * 0.14;
-      const sh = drawH * 0.78;
-      const pulse = 0.78 + Math.sin(animTime * 18) * 0.16;
-      ctx.fillStyle = `rgba(30, 41, 59, ${0.72 * pulse})`;
-      ctx.strokeStyle = '#F87171';
-      ctx.lineWidth = 4;
-      roundRect(ctx, sx, sy, 28, sh, 14);
+      const sh = drawH * 0.88;
+      const shImg = bossPoses.shield;
+      const sw = isReady(shImg) ? sh * (shImg.naturalWidth / Math.max(1, shImg.naturalHeight)) : 56;
+      const sx = drawX - sw * 0.48;
+      const sy = groundY - sh + 2;
+      const pulse = 0.85 + Math.sin(animTime * 16) * 0.15;
+
+      // Halo vermelho pulsante atrás do escudo para leitura imediata de "não lance agora!"
+      const sg = ctx.createRadialGradient(sx + sw / 2, sy + sh / 2, 10, sx + sw / 2, sy + sh / 2, sh * 0.62);
+      sg.addColorStop(0, `rgba(248, 113, 113, ${0.42 * pulse})`);
+      sg.addColorStop(1, 'rgba(248, 113, 113, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sx + sw / 2, sy + sh / 2, sh * 0.62, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
+
+      if (isReady(shImg)) {
+        ctx.drawImage(shImg, sx, sy, sw, sh);
+      } else {
+        ctx.fillStyle = `rgba(30, 41, 59, ${0.76 * pulse})`;
+        ctx.strokeStyle = '#F87171';
+        ctx.lineWidth = 4;
+        roundRect(ctx, sx, sy, 34, sh, 14);
+        ctx.fill();
+        ctx.stroke();
+      }
 
       ctx.fillStyle = '#991B1B';
       ctx.strokeStyle = '#FFFDE8';
       ctx.lineWidth = 2;
-      const pw = 132;
-      const px = Math.max(8, Math.min(canvasW - pw - 8, sx - 24));
-      roundRect(ctx, px, sy - 26, pw, 22, 999);
+      const pw = 136;
+      const px = Math.max(8, Math.min(canvasW - pw - 8, sx + sw / 2 - pw / 2));
+      roundRect(ctx, px, sy - 24, pw, 22, 999);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#FFFDE8';
       ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🛡️ ESCUDO! ESPERE', px + pw / 2, sy - 15);
+      ctx.fillText('🛡️ ESCUDO! ESPERE', px + pw / 2, sy - 13);
       ctx.restore();
     }
 
