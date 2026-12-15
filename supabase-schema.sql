@@ -5,7 +5,7 @@
 -- (inacessível pela API pública); NUNCA existe no JavaScript do cliente.
 -- ============================================================================
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 -- 1. Tabela de partidas / pontuações
 create table if not exists public.game_sessions (
@@ -85,7 +85,7 @@ create table if not exists private.admin_secrets (
 revoke all on table private.admin_secrets from public, anon, authenticated;
 
 insert into private.admin_secrets (key, pass_hash)
-values ('ranking_admin', crypt('DEFINA_SUA_SENHA_FORTE_AQUI', gen_salt('bf', 10)))
+values ('ranking_admin', extensions.crypt('DEFINA_SUA_SENHA_FORTE_AQUI', extensions.gen_salt('bf', 10)))
 on conflict (key) do update
 set pass_hash = excluded.pass_hash,
     updated_at = now();

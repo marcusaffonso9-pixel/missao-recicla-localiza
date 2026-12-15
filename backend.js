@@ -48,11 +48,16 @@ window.GameBackend = (() => {
 
   function sbHeaders() {
     const { anonKey } = window.GAME_CONFIG.supabase;
-    return {
+    const key = (anonKey || '').trim();
+    const headers = {
       'Content-Type': 'application/json',
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
+      apikey: key,
     };
+    // Chaves legadas JWT (eyJ...) usam Bearer; chaves modernas sb_publishable_ usam apenas apikey
+    if (key.startsWith('eyJ')) {
+      headers.Authorization = `Bearer ${key}`;
+    }
+    return headers;
   }
 
   async function sbFetch(path, options = {}) {
