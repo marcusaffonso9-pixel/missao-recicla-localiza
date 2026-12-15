@@ -2125,6 +2125,268 @@ h1, h2, h3, .display {
   color: var(--green-dark);
 }
 
+/* =========================================================================
+   PROMPT FINAL: MAPA+RESUMO INTEGRADO (1-2 CLIQUES), CAMINHÃO TOP-DOWN,
+   PAUSA COM ALERTA DE TRIAGEM 60s E EXPLICADOR DE TETO/ESTRELAS
+   ========================================================================= */
+.map-phase-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #FFFDE8;
+  border: 2px solid var(--green-dark);
+  border-radius: 14px;
+  padding: 6px 10px;
+  margin: 4px 0 6px;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.mps-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
+  background: #F4F7E2;
+  border-radius: 10px;
+  border: 2px solid var(--lime);
+  padding: 2px;
+}
+
+.mps-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.mps-headline {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 0.96rem;
+  color: var(--green-dark);
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+}
+
+.mps-metrics {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--orange);
+  line-height: 1.25;
+}
+
+.mps-note {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #41543E;
+  line-height: 1.2;
+}
+
+.map-actions-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.map-actions-row .map-go-btn {
+  flex: 1.6;
+  margin-top: 0;
+}
+
+.map-actions-row .map-replay-btn {
+  flex: 0.9;
+  margin-top: 0;
+  font-size: 0.9rem;
+  padding: 10px 10px;
+}
+
+@media (max-height: 660px) {
+  .map-phase-summary { padding: 4px 8px; margin: 2px 0 4px; gap: 8px; }
+  .mps-thumb { width: 38px; height: 38px; }
+  .mps-headline { font-size: 0.86rem; }
+  .mps-metrics { font-size: 0.72rem; }
+  .mps-note { display: none; }
+  .map-actions-row { margin-top: 4px; }
+  .map-actions-row .btn { padding: 8px 10px; font-size: 0.92rem; }
+}
+
+/* Caminhão Top-Down: controles Esquerda / Direita + abertura/chegada */
+.truck-controls {
+  gap: 10px;
+}
+
+.truck-dir-btn {
+  flex: 1 1 0;
+}
+
+.truck-arrival-stage {
+  background: linear-gradient(180deg, #DBEAFE 0%, #FEF3C7 62%, #475569 62%, #1E293B 100%);
+  border: 3px solid var(--green-dark);
+  border-radius: 16px;
+  padding: 10px 12px 6px;
+  margin: 10px 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.truck-arrival-img {
+  width: 170px;
+  max-width: 65%;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.25));
+}
+
+/* Alerta pré-Triagem 60s com personagem, Beija-flor e balão de fala */
+.si-cast-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 8px;
+}
+
+.si-hero-img {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.si-bird-img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  flex-shrink: 0;
+  animation: tossBody 0.55s ease-in-out infinite alternate;
+}
+
+.si-bubble {
+  background: #FFFDE8;
+  border: 3px solid var(--orange);
+  border-radius: 16px;
+  padding: 10px 12px;
+  font-size: 0.94rem;
+  color: var(--green-dark);
+  line-height: 1.25;
+  box-shadow: 0 4px 0 rgba(39, 62, 36, 0.14);
+}
+
+.si-legend {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  margin: 6px 0 10px;
+}
+
+.si-legend span {
+  background: #F4F7E2;
+  border: 1.5px solid #C8CE4A;
+  border-radius: 999px;
+  padding: 4px 9px;
+}
+
+.si-goal-pill {
+  background: #273E24;
+  color: #FFFDE8;
+  border: 2px solid #C8CE4A;
+  border-radius: 14px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+.si-goal-pill span {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  color: #C8CE4A;
+  font-weight: 700;
+}
+
+.si-countdown {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 3.4rem;
+  color: var(--orange);
+  text-shadow: 0 3px 0 var(--green-dark);
+  margin: 8px 0 4px;
+  line-height: 1;
+}
+
+/* Explicador transparente de teto e estrelas na Tela Final */
+.score-explainer-box {
+  background: #F4F7E2;
+  border: 2px solid var(--green-dark);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  text-align: left;
+  font-size: 0.78rem;
+  color: var(--green-dark);
+}
+
+.score-explainer-title {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 0.94rem;
+  letter-spacing: 0.02em;
+  color: var(--green-dark);
+  margin-bottom: 6px;
+}
+
+.score-cap-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.score-cap-pill {
+  background: #FFFDE8;
+  border: 1.5px solid #C8CE4A;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--green-dark);
+}
+
+.score-cap-pill.highlight {
+  background: #FEF3C7;
+  border-color: var(--orange);
+  color: #9A3412;
+}
+
+.star-tier-note {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #273E24;
+  line-height: 1.35;
+}
 
 
 
+
+
+
+/* =========================================================================
+ * PROMPT FINAL (E): HUD nunca transborda em celular estreito — o nome encolhe
+ * primeiro, contadores não quebram linha.
+ * ========================================================================= */
+#screen-game .game-hud .hud-group { min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+#screen-game .hud-player-pill { min-width: 34px; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#screen-game .hud-hearts, #screen-game .hud-bird-save, #screen-game .hud-score,
+#screen-game .hud-fractions, #screen-game .hud-compost, #screen-game .hud-buffs { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 420px) {
+  #screen-game .game-hud .hud-group { gap: 3px !important; }
+  #screen-game .hud-player-pill { max-width: 56px; font-size: 0.64rem; padding: 2px 5px; }
+  #screen-game .hud-hearts { font-size: 0.78rem; letter-spacing: -1px; }
+  #screen-game .hud-score { font-size: 0.96rem; }
+  #screen-game .hud-fractions { font-size: 0.64rem; padding: 2px 5px; }
+  #screen-game .hud-compost { font-size: 0.64rem; padding: 1px 5px 1px 3px; }
+  #screen-game .hud-buffs { font-size: 0.64rem; }
+}

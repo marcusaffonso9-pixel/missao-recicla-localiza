@@ -100,9 +100,25 @@ window.GameEngine = (() => {
     bindControls();
   }
 
+  let touchStartX = null;
+
   function bindControls() {
     window.addEventListener('keydown', (e) => {
       if (!state || state.paused || state.mode === 'idle' || state.mode === 'celebrate' || state.mode === 'boss_capture' || state.mode === 'boss_timeout') return;
+
+      if (state.mode === 'truck') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault();
+          if (!e.repeat) triggerTruckLane(-1);
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault();
+          if (!e.repeat) triggerTruckLane(1);
+        } else if (e.code === 'Escape' || e.code === 'KeyP') {
+          e.preventDefault();
+          if (callbacks.onRequestPause) callbacks.onRequestPause('manual');
+        }
+        return;
+      }
 
       if (state.mode === 'sorting') {
         if (e.code === 'Digit1' || e.code === 'ArrowLeft' || e.code === 'KeyA') {
@@ -149,13 +165,31 @@ window.GameEngine = (() => {
       e.preventDefault();
       window.SoundFX.unlock();
       const t = e.touches[0];
+      if (state.mode === 'truck') {
+        const rect = canvas.getBoundingClientRect();
+        touchStartX = t.clientX;
+        const relX = (t.clientX - rect.left) / Math.max(1, rect.width);
+        triggerTruckLane(relX < 0.5 ? -1 : 1);
+        return;
+      }
       touchStartY = t.clientY;
       touchSwipedDown = false;
       triggerJumpStart();
     }, { passive: false });
 
     canvas.addEventListener('touchmove', (e) => {
-      if (!state || state.paused || touchStartY === null || state.mode === 'sorting') return;
+      if (!state || state.paused || state.mode === 'sorting') return;
+      if (state.mode === 'truck') {
+        if (touchStartX === null) return;
+        e.preventDefault();
+        const dx = e.touches[0].clientX - touchStartX;
+        if (Math.abs(dx) > 36) {
+          triggerTruckLane(dx < 0 ? -1 : 1);
+          touchStartX = e.touches[0].clientX;
+        }
+        return;
+      }
+      if (touchStartY === null) return;
       e.preventDefault();
       const dy = e.touches[0].clientY - touchStartY;
       if (dy > 26 && !touchSwipedDown) {
@@ -169,18 +203,38 @@ window.GameEngine = (() => {
       jumpHeld = false;
       duckHeld = false;
       touchStartY = null;
+      touchStartX = null;
     });
 
     canvas.addEventListener('mousedown', (e) => {
       if (!state || state.paused || state.mode === 'idle' || state.mode === 'celebrate' || state.mode === 'boss_capture' || state.mode === 'boss_timeout' || state.mode === 'sorting') return;
       if (e.button !== 0) return;
       window.SoundFX.unlock();
+      if (state.mode === 'truck') {
+        const rect = canvas.getBoundingClientRect();
+        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        triggerTruckLane(relX < 0.5 ? -1 : 1);
+        return;
+      }
       triggerJumpStart();
     });
     window.addEventListener('mouseup', () => {
       jumpHeld = false;
       duckHeld = false;
     });
+  }
+
+  function triggerTruckLane(dir) {
+    if (!state || state.paused || state.mode !== 'truck' || !state.topDown) return false;
+    const td = state.topDown;
+    const next = Math.max(0, Math.min(2, td.lane + (dir < 0 ? -1 : 1)));
+    if (next === td.lane) return false;
+    td.lane = next;
+    state.idleTime = 0;
+    state.activeActionTimer = 2.0;
+    window.SoundFX.laneSwitch();
+    vibrate(10);
+    return true;
   }
 
   function triggerJumpStart() {
@@ -199,7 +253,7 @@ window.GameEngine = (() => {
   }
 
   function triggerDuckStart() {
-    if (!state || state.paused || state.mode === 'celebrate' || state.mode === 'boss' || state.mode === 'boss_capture' || state.mode === 'boss_timeout' || state.mode === 'sorting') return;
+    if (!state || state.paused || state.mode === 'celebrate' || state.mode === 'boss' || state.mode === 'boss_capture' || state.mode === 'boss_timeout' || state.mode === 'sorting' || state.mode === 'truck') return;
     state.idleTime = 0;
     state.activeActionTimer = 2.0;
     duckHeld = true;
@@ -222,16 +276,16 @@ window.GameEngine = (() => {
   }
 
   // =========================================================================
-  // FASE 3 — ETAPA DE TRIAGEM NA ESTEIRA (~20s centrais, 3 baias tocáveis!)
+  // ETAPA DEDICADA DE TRIAGEM NA ESTEIRA (60 SEGUNDOS · +30 × 1/2/3 · META 25+)
   // =========================================================================
   function spawnSortingItem() {
     const s = state.sorting;
     const roll = Math.random();
     let fraction, type;
-    if (roll < 0.42) {
+    if (roll < 0.44) {
       fraction = 'reciclavel';
       type = randCollectible();
-    } else if (roll < 0.72) {
+    } else if (roll < 0.74) {
       fraction = 'organico';
       type = randOrganic();
     } else {
@@ -243,37 +297,44 @@ window.GameEngine = (() => {
       fraction,
       type,
       x: W + 34,
-      retried: false,
     });
   }
 
-  function startSortingStage() {
+  function startDedicatedSortingStage() {
+    if (!state) return;
     clearTransientEffects();
     clearInputs();
+    const cfg = window.GAME_CONFIG.phases[3] || {};
+    const dur = cfg.sortingDurationSec || 60;
     state.mode = 'sorting';
+    state.paused = false;
     state.subZone = 1;
     state.sorting = {
       elapsed: 0,
-      duration: 20.0,
-      zoneX: Math.round(W * 0.42),
-      beltSpeed: isPortraitMode ? 128 : 165,
-      spawnTimer: 0.35,
+      duration: dur,
+      maxScore: cfg.sortingMaxScore || 1600,
+      zoneX: Math.round(W * 0.44),
+      beltSpeed: isPortraitMode ? 120 : 155,
+      spawnTimer: 0.45,
       items: [],
       flying: [],
       nextId: 0,
       correct: 0,
       errors: 0,
       streak: 0,
+      bestStreak: 0,
+      pointsGained: 0,
       sortAnimTimer: 0,
       perfectCelebration: 0,
       done: false,
     };
     spawnSortingItem();
+    state.bird.x = Math.round(W * 0.44);
+    state.bird.y = Math.round(H * 0.36);
     state.bird.callout = 'SEPARE! ♻️';
     state.bird.calloutTimer = 2.0;
-    state.bannerTitle = '⚙️ TRIAGEM NA ESTEIRA!';
-    state.bannerSub = 'Toque na baia certa: ♻️ Reciclável · 🍌 Compostagem · 🗑️ Rejeito';
-    state.bannerTimer = 2.4;
+    lastTs = performance.now();
+    if (!rafId) scheduleLoop();
     notifyHud();
   }
 
@@ -282,45 +343,48 @@ window.GameEngine = (() => {
     const s = state.sorting;
     if (s.items.length === 0) return false;
 
-    // Pega o item mais à frente na esteira (mais próximo da zona alvo!)
     let targetIdx = 0;
     let bestDist = Infinity;
     for (let i = 0; i < s.items.length; i++) {
       const d = Math.abs(s.items[i].x - s.zoneX);
-      if (s.items[i].x < W - 12 && d < bestDist) {
+      if (s.items[i].x < W + 6 && d < bestDist) {
         bestDist = d;
         targetIdx = i;
       }
     }
     const it = s.items[targetIdx];
-    if (!it || it.x > W + 10) return false;
+    if (!it || it.x > W + 16) return false;
 
     const beltMidY = Math.round(H * 0.52) + 37;
     s.sortAnimTimer = 0.22;
+    const tx = chosenFraction === 'reciclavel' ? W * 0.18 : chosenFraction === 'organico' ? W * 0.50 : W * 0.82;
 
     if (it.fraction === chosenFraction) {
       s.correct += 1;
       s.streak += 1;
-      const maxP = window.GAME_CONFIG.maxPhaseScore || 1550;
-      const pts = Math.min(15, Math.max(0, maxP - state.phaseScore));
+      if (s.streak > s.bestStreak) s.bestStreak = s.streak;
+
+      const mult = s.streak >= 10 ? 3 : s.streak >= 5 ? 2 : 1;
+      const rawPts = 30 * mult;
+      const pts = Math.min(rawPts, Math.max(0, s.maxScore - s.pointsGained));
+      s.pointsGained += pts;
       state.score += pts;
-      state.phaseScore += pts;
+      state.sortingScoreGained = (state.sortingScoreGained || 0) + pts;
+
       if (it.fraction === 'reciclavel') {
         state.recyclablesCollected += 1;
-        state.phaseRecyclables += 1;
         state.itemsCollected += 1;
-        if (it.type in state.phaseItems) state.phaseItems[it.type] += 1;
+        state.sortingRecyclablesGained = (state.sortingRecyclablesGained || 0) + 1;
       } else if (it.fraction === 'organico') {
         state.organicsCollected += 1;
-        state.phaseOrganics += 1;
         state.itemsCollected += 1;
-        state.phaseItems.organico = (state.phaseItems.organico || 0) + 1;
-        addCompostCharge();
+        state.sortingOrganicsGained = (state.sortingOrganicsGained || 0) + 1;
       }
-      // Acelera levemente o ritmo da esteira conforme acerta!
-      s.beltSpeed = Math.min(isPortraitMode ? 215 : 275, s.beltSpeed + 5);
 
-      const tx = chosenFraction === 'reciclavel' ? W * 0.18 : chosenFraction === 'organico' ? W * 0.50 : W * 0.82;
+      if (s.correct >= 25 && s.errors <= 2) {
+        s.perfectCelebration = 1.5;
+      }
+
       s.flying.push({
         fraction: it.fraction,
         type: it.type,
@@ -329,28 +393,34 @@ window.GameEngine = (() => {
         tx,
         ty: H - 24,
         t: 0,
+        wrong: false,
       });
       s.items.splice(targetIdx, 1);
 
-      spawnVfx('sparkle', it.x, beltMidY, 64, 0.35);
-      addPopup(it.x, beltMidY - 26, s.streak >= 5 ? `+${pts} ✨ (${s.streak}×)` : `+${pts} ✓`, '#C8CE4A', '#273E24');
+      spawnVfx('sparkle', it.x, beltMidY, 68, 0.35);
+      const popLbl = mult >= 3 ? `+${pts} 💥3×!` : mult === 2 ? `+${pts} 🔥2×!` : `+${pts} ✓`;
+      addPopup(it.x, beltMidY - 26, popLbl, mult >= 2 ? '#FACC15' : '#C8CE4A', '#273E24');
       window.SoundFX.sortCorrect(s.streak);
       vibrate(12);
     } else {
-      // Erro na triagem: SEM perder coração! 1º erro devolve item para a esteira; 2º erro perde combo!
-      if (!it.retried) {
-        it.retried = true;
-        it.x = Math.min(W - 40, it.x + 115);
-        addPopup(s.zoneX, beltMidY - 26, '↩️ TENTE OUTRA BAIA!', '#FFFDE8', '#FA551D');
-        window.SoundFX.sortRetry();
-      } else {
-        s.errors += 1;
-        s.streak = 0;
-        s.items.splice(targetIdx, 1);
-        addPopup(s.zoneX, beltMidY - 26, 'SEM COMBO · PRÓXIMO!', '#FCA5A5', '#991B1B');
-        window.SoundFX.sortRetry();
-      }
-      vibrate(20);
+      s.errors += 1;
+      s.streak = 0;
+      s.flying.push({
+        fraction: it.fraction,
+        type: it.type,
+        sx: it.x,
+        sy: beltMidY,
+        tx,
+        ty: H - 24,
+        t: 0,
+        wrong: true,
+      });
+      s.items.splice(targetIdx, 1);
+
+      const rightName = it.fraction === 'reciclavel' ? '♻️ RECICLÁVEL' : it.fraction === 'organico' ? '🍌 COMPOSTAGEM' : '🗑️ REJEITO';
+      addPopup(s.zoneX, beltMidY - 26, `ERA ${rightName}! (seq. zerada)`, '#FCA5A5', '#991B1B');
+      window.SoundFX.sortRetry();
+      vibrate(22);
     }
     notifyHud();
     return true;
@@ -358,41 +428,51 @@ window.GameEngine = (() => {
 
   function finishSortingStage() {
     const s = state.sorting;
-    const isPerfect = s.correct >= 12 && s.errors === 0;
-    if (isPerfect) {
-      const maxP = window.GAME_CONFIG.maxPhaseScore || 1550;
-      const bonus = Math.min(120, Math.max(0, maxP - state.phaseScore));
-      state.score += bonus;
-      state.phaseScore += bonus;
-      state.bannerTitle = `🏆 TRIAGEM PERFEITA! +${bonus} PTS`;
-      state.bannerSub = `${s.correct} itens separados sem errar — agora Prensa & Expedição!`;
-      window.SoundFX.rareItem();
-    } else {
-      state.bannerTitle = '📦 PRENSA & EXPEDIÇÃO!';
-      state.bannerSub = `Você separou ${s.correct} itens na esteira — reta final!`;
-      window.SoundFX.checkpoint();
-    }
+    if (!s || s.done) return;
     s.done = true;
-    state.mode = 'phase';
-    state.subZone = 2;
-    state.elapsed = 38.0; // Retoma os últimos 17s de corrida (Prensa & Expedição)
-    state.bannerTimer = 2.2;
-    state.entities = [];
-    state.platforms = [];
-    state.surpriseBlocks = [];
-    state.hazardCooldown = 1.8;
-    state.spawnTimer = 1.1;
-    resetHeroPosition();
-    state.hero.invulnTimer = 1.5;
+    state.paused = true;
+    window.SoundFX.whistle();
+
+    const isPerfect = s.correct >= 25 && s.errors <= 2;
+    let perfectBonus = 0;
+    if (isPerfect) {
+      perfectBonus = Math.min(200, Math.max(0, s.maxScore - s.pointsGained));
+      s.pointsGained += perfectBonus;
+      state.score += perfectBonus;
+      state.sortingScoreGained = (state.sortingScoreGained || 0) + perfectBonus;
+    }
+
+    const rec3 = state.phaseRecords[3];
+    if (rec3 && s.correct >= 25) {
+      rec3.bestStars = Math.max(rec3.bestStars || 1, 3);
+    }
+
+    state.sortingActiveTime = (state.sortingActiveTime || 0) + Math.round(s.elapsed);
+    const summary = {
+      correct: s.correct,
+      errors: s.errors,
+      bestStreak: s.bestStreak,
+      points: s.pointsGained,
+      isPerfect,
+      perfectBonus,
+      totalScore: state.score,
+    };
+    state.sortingSummary = summary;
+    clearTransientEffects();
     notifyHud();
+
+    if (callbacks.onSortingFinished) {
+      callbacks.onSortingFinished(summary);
+    }
   }
 
   // =========================================================================
-  // CHEFÃO — FORÇA, CRÍTICO, ESCUDO DE SACO (ATO 2) & CHUVA DE REJEITO (ATO 3)
+  // CHEFÃO — FORÇA, CRÍTICO COM RESISTÊNCIA ANTI-SPAM, ESCUDO (ATO 2) & CHUVA (ATO 3)
   // =========================================================================
   function isHeroCriticalReady() {
     if (!state || state.mode !== 'boss' || !state.boss.heldItem) return false;
     if (state.boss.bagShieldTimer > 0) return false;
+    if (state.boss.critCooldown > 0) return false;
     const atJumpApex = state.hero.y < GROUND_Y - HERO_H - 44;
     const onArenaPlat = Boolean(state.hero.onPlatform);
     const hittingWeakSpot = state.boss.act === 3 && state.boss.weakSpotOpen;
@@ -451,7 +531,13 @@ window.GameEngine = (() => {
     const atJumpApex = state.hero.y < GROUND_Y - HERO_H - 44;
     const onArenaPlat = Boolean(state.hero.onPlatform);
     const hittingWeakSpot = state.boss.act === 3 && state.boss.weakSpotOpen;
-    const isCrit = atJumpApex || onArenaPlat || hittingWeakSpot;
+    const rawCrit = atJumpApex || onArenaPlat || hittingWeakSpot;
+    // Anti-spam (Prompt Final B): o crítico é decidido no lançamento. O 1º lançamento
+    // no brilho reserva o cooldown de 5.5s; lançamentos seguidos viram dano normal.
+    const critAllowed = (state.boss.critCooldown || 0) <= 0;
+    const isCrit = rawCrit && critAllowed;
+    const critBlocked = rawCrit && !critAllowed;
+    if (isCrit) state.boss.critCooldown = 5.5;
 
     // Super Lançamento (Nível 3): NÃO dobra mais o dano! Soma +1 meio-ponto + muitos pontos!
     const isSuper = state.boss.heroForceLevel >= 3;
@@ -480,6 +566,7 @@ window.GameEngine = (() => {
       itemType,
       itemKind,
       isCrit,
+      critBlocked,
       isSuper,
       angle: 0,
     });
@@ -762,7 +849,7 @@ window.GameEngine = (() => {
     const baseConsolidated = computeConsolidatedScoreUpTo(index);
     const existingRec = state.phaseRecords[index];
 
-    state.mode = 'phase';
+    state.mode = cfg.isTopDownTruck ? 'truck' : 'phase';
     state.phaseIndex = index;
     state.scoreAtPhaseStart = baseConsolidated.total;
     state.recyclablesAtPhaseStart = baseConsolidated.rec;
@@ -796,19 +883,31 @@ window.GameEngine = (() => {
     state.birdSaveAvailable = true;
     state.sorting = null;
 
-    state.truck = {
-      pileCount: 0,
-      pileTarget: 16,
-      eventTimer: 5.5,
-      pendingEvent: null,
-      pendingCountdown: 0,
-      activeEvent: null,
-      activeTimer: 0,
-      tiltDeg: 0,
-      brakeGlow: 0,
-      bumpJolt: 0,
-      cargoBonus: 0,
-    };
+    if (cfg.isTopDownTruck) {
+      const layout = window.Sprites.getTopDownRoadLayout(W, H);
+      state.topDown = {
+        lane: 1,
+        truckX: layout.lanes[1],
+        tiltRad: 0,
+        scrollY: 0,
+        roadSpeed: 265,
+        spawnItemTimer: 0.45,
+        spawnObsTimer: 1.4,
+        goldenSpawned: 0,
+        goldenTimes: [11, 27, 40],
+        items: [],
+        obstacles: [],
+        checkpointBannerY: null,
+        invulnTimer: 1.2,
+        warnedObsCount: 0,
+      };
+      state.bird.x = Math.max(28, layout.roadLeft - 14);
+      state.bird.y = layout.truckY - 24;
+      state.bird.callout = 'SÓ RECICLÁVEL!';
+      state.bird.calloutTimer = 2.4;
+    } else {
+      state.topDown = null;
+    }
 
     state.elapsed = 0;
     state.duration = cfg.durationSec;
@@ -828,8 +927,10 @@ window.GameEngine = (() => {
     resetHeroPosition();
     state.hero.invulnTimer = 1.25;
     state.bannerTitle = isReplay ? `🔄 ${cfg.name.toUpperCase()}` : cfg.name.toUpperCase();
-    state.bannerSub = cfg.subZones ? cfg.subZones[0] : cfg.location;
-    state.bannerTimer = 2.0;
+    state.bannerSub = cfg.isTopDownTruck
+      ? '⬅ / ➡ Desvie de buracos e sacos · Colete SÓ RECICLÁVEIS!'
+      : (cfg.subZones ? cfg.subZones[0] : cfg.location);
+    state.bannerTimer = 2.2;
     state.paused = false;
     if (isReplay) window.SoundFX.phaseReplay();
     notifyHud();
@@ -865,10 +966,10 @@ window.GameEngine = (() => {
     const bossH = isPortraitMode ? 174 : 196;
 
     const consolidated = computeConsolidatedScoreUpTo(-1);
-    state.score = consolidated.total;
-    state.recyclablesCollected = consolidated.rec;
-    state.organicsCollected = consolidated.org;
-    state.itemsCollected = consolidated.rec + consolidated.org;
+    state.score = consolidated.total + (state.sortingScoreGained || 0);
+    state.recyclablesCollected = consolidated.rec + (state.sortingRecyclablesGained || 0);
+    state.organicsCollected = consolidated.org + (state.sortingOrganicsGained || 0);
+    state.itemsCollected = state.recyclablesCollected + state.organicsCollected;
 
     state.mode = 'boss';
     state.elapsed = 0;
@@ -895,9 +996,10 @@ window.GameEngine = (() => {
       y: GROUND_Y - bossH,
       w: bossW,
       h: bossH,
-      segments: bCfg.segments || 14,
-      maxHalfPoints: bCfg.maxHalfPoints || 28,
-      hpHalfPoints: bCfg.maxHalfPoints || 28,
+      segments: bCfg.segments || 16,
+      maxHalfPoints: bCfg.maxHalfPoints || 32,
+      hpHalfPoints: bCfg.maxHalfPoints || 32,
+      maxScore: bCfg.maxScore || 1800,
       act: 1,
       scale: 1.15,
       targetScale: 1.15,
@@ -919,9 +1021,10 @@ window.GameEngine = (() => {
       timeSinceRecyclable: 0,
       weakSpotOpen: false,
       weakSpotTimer: 1.5,
-      bagShieldCooldown: 8.5,
+      critCooldown: 0,
+      bagShieldCooldown: 7.5,
       bagShieldTimer: 0,
-      rainCooldown: 9.0,
+      rainCooldown: 7.5,
       rainTelegraphTimer: 0,
       rainPendingSpots: [],
       arenaPlatform: null,
@@ -934,11 +1037,13 @@ window.GameEngine = (() => {
     state.captureTimer = 0;
     state.timeoutTauntTimer = 0;
     state.lidSlammed = false;
-    state.bannerTitle = 'ATO 1 · CABO DE GUERRA (14 SEG)!';
-    state.bannerSub = '♻️ destrói o dobro! Pule + LANCE no brilho = CRÍTICO!';
+    state.bannerTitle = 'ATO 1 · CABO DE GUERRA (16 SEG)!';
+    state.bannerSub = '♻️ destrói o dobro! Acerte no brilho p/ CRÍTICO!';
     state.bannerTimer = 2.6;
     state.paused = false;
     window.SoundFX.bossRoar();
+    lastTs = performance.now();
+    if (!rafId) scheduleLoop();
     notifyHud();
   }
 
@@ -964,7 +1069,7 @@ window.GameEngine = (() => {
     return Boolean(
       state &&
       !state.paused &&
-      (state.mode === 'phase' || state.mode === 'sorting' || state.mode === 'boss')
+      (state.mode === 'phase' || state.mode === 'truck' || state.mode === 'sorting' || state.mode === 'boss')
     );
   }
 
@@ -1009,18 +1114,35 @@ window.GameEngine = (() => {
   function getSessionStats() {
     if (!state) return null;
     const consolidated = computeConsolidatedScoreUpTo(-1);
-    const totalActiveTime = Math.round(consolidated.activeSec + (state.bossActiveTime || 0));
-    const totalRec = consolidated.rec + (state.bossRecyclablesGained || 0);
-    const totalOrg = consolidated.org + (state.bossOrganicsGained || 0);
-    const totalStars = state.phaseRecords.reduce((acc, r) => acc + (r ? r.bestStars : 0), 0);
-    const totalHearts = totalStars + (state.bossDefeated ? Math.max(0, state.lives) : 0);
+    const totalActiveTime = Math.round(consolidated.activeSec + (state.sortingActiveTime || 0) + (state.bossActiveTime || 0));
+    const totalRec = consolidated.rec + (state.sortingRecyclablesGained || 0) + (state.bossRecyclablesGained || 0);
+    const totalOrg = consolidated.org + (state.sortingOrganicsGained || 0) + (state.bossOrganicsGained || 0);
+    const phaseHeartsStars = state.phaseRecords.reduce((acc, r) => acc + (r ? r.bestStars : 0), 0);
+    const totalHearts = phaseHeartsStars + (state.bossDefeated ? Math.max(0, state.lives) : 0);
+    const finalScore = Math.max(
+      state.score,
+      consolidated.total + (state.sortingScoreGained || 0) + (state.bossScoreGained || 0)
+    );
+    const tiers = (window.GAME_CONFIG && window.GAME_CONFIG.starTiers) || [
+      { stars: 1, minScore: 0 },
+      { stars: 2, minScore: 1200 },
+      { stars: 3, minScore: 2500 },
+      { stars: 4, minScore: 3800 },
+      { stars: 5, minScore: 5200 },
+    ];
+    let matchStars = 1;
+    for (const t of tiers) {
+      if (finalScore >= t.minScore) matchStars = t.stars;
+    }
 
     return {
-      score: Math.max(state.score, consolidated.total + (state.bossScoreGained || 0)),
+      score: finalScore,
       itemsCollected: totalRec + totalOrg,
       recyclablesCollected: totalRec,
       organicsCollected: totalOrg,
       goldenCans: consolidated.golden,
+      sortingSummary: state.sortingSummary || null,
+      sortingScore: state.sortingScoreGained || 0,
       bossDefeated: state.bossDefeated,
       bossPartialBonus: state.bossPartialBonus,
       bossCrits: state.boss ? state.boss.critsLanded : 0,
@@ -1028,8 +1150,8 @@ window.GameEngine = (() => {
       quizCorrect: state.quizCorrect,
       quizTotal: state.quizTotal,
       heroId: state.heroId,
-      stars: totalStars,
-      maxStars: window.GAME_CONFIG.maxStars || 12,
+      stars: matchStars,
+      maxStars: window.GAME_CONFIG.maxStars || 5,
       phaseStars: state.phaseRecords.map((r) => (r ? r.bestStars : 0)),
       heartsRemaining: totalHearts,
       totalTimeSec: totalActiveTime,
@@ -1040,19 +1162,23 @@ window.GameEngine = (() => {
     if (!callbacks.onHudUpdate || !state) return;
     const isBoss = state.mode === 'boss' || state.mode === 'boss_capture' || state.mode === 'boss_timeout';
     const isSorting = state.mode === 'sorting';
+    const isTruck = state.mode === 'truck';
     const progress = isBoss
       ? (state.boss.maxHalfPoints - state.boss.hpHalfPoints) / state.boss.maxHalfPoints
       : isSorting && state.sorting
-      ? Math.min(1, (18 + state.sorting.elapsed) / state.duration)
+      ? Math.min(1, state.sorting.elapsed / state.sorting.duration)
       : state.mode === 'celebrate'
       ? 1
       : Math.min(1, state.elapsed / state.duration);
     const cfg = window.GAME_CONFIG.phases[state.phaseIndex];
     const subLabel = cfg && cfg.subZones ? cfg.subZones[state.subZone] : '';
+    const kmStr = isTruck ? `${(progress * 8.0).toFixed(1).replace('.', ',')} km` : '';
     const label = isBoss
       ? `CHEFÃO ATO ${state.boss.act}`
       : isSorting
-      ? 'FASE 3 · TRIAGEM NA ESTEIRA'
+      ? 'TRIAGEM NA ESTEIRA (60s)'
+      : isTruck
+      ? `CAMINHÃO DA COLETA · ${kmStr}`
       : `${cfg.name}${subLabel ? ` · ${subLabel}` : ''}`;
 
     const timeLeft = isSorting && state.sorting
@@ -1063,8 +1189,9 @@ window.GameEngine = (() => {
       score: state.score,
       lives: state.lives,
       birdSaveAvailable: state.birdSaveAvailable,
-      recyclables: state.recyclablesCollected,
+      recyclables: isTruck ? state.phaseRecyclables : state.recyclablesCollected,
       organics: state.organicsCollected,
+      isTopDownTruck: isTruck,
       compostCharge: state.compostCharge,
       compostSec: Math.ceil(state.compostTimer),
       compostShield: state.compostShield,
@@ -1080,6 +1207,7 @@ window.GameEngine = (() => {
       bossHeldItem: state.boss.heldItem,
       bossHeldKind: state.boss.heldKind,
       bossCriticalReady: isHeroCriticalReady(),
+      bossCritCooldown: state.boss.critCooldown > 0,
       bossBagShield: state.boss.bagShieldTimer > 0,
       bossForceLevel: state.boss.heroForceLevel,
       bossScale: state.boss.scale,
@@ -1775,46 +1903,47 @@ window.GameEngine = (() => {
     });
   }
 
-  // Ato 3: CHUVA DE REJEITO (3 rejeitos em arco com sombra no chão + reciclável garantido logo depois!)
+  // Ato 3: CHUVA DE REJEITO (4 rejeitos escalonados com pressão real de desvio + reciclável garantido!)
   function triggerBossRejectRain() {
     const b = state.boss;
     const spots = [
-      HERO_X + HERO_W * 0.2,
-      HERO_X + (isPortraitMode ? 96 : 165),
-      HERO_X + (isPortraitMode ? 175 : 290),
+      HERO_X + HERO_W * 0.15,
+      HERO_X + (isPortraitMode ? 74 : 128),
+      HERO_X + (isPortraitMode ? 142 : 240),
+      HERO_X + (isPortraitMode ? 205 : 340),
     ];
     b.rainPendingSpots = spots;
-    b.rainTelegraphTimer = 0.75;
+    b.rainTelegraphTimer = 0.72;
     b.animState = 'roar';
-    b.stateTimer = 0.6;
+    b.stateTimer = 0.65;
     state.bannerTitle = '🌧️ CHUVA DE REJEITO!';
     state.bannerSub = 'Desvie das sombras vermelhas — reciclável garantido em seguida!';
-    state.bannerTimer = 1.9;
+    state.bannerTimer = 2.0;
     state.bird.callout = 'CHUVA! ⚠️';
-    state.bird.calloutTimer = 1.5;
+    state.bird.calloutTimer = 1.6;
     window.SoundFX.bossRainWarning();
   }
 
   function releaseBossRejectRain() {
     const b = state.boss;
-    const obsSize = ITEM_SIZE - 6;
-    for (const sx of b.rainPendingSpots) {
+    const obsSize = ITEM_SIZE - 5;
+    b.rainPendingSpots.forEach((sx, idx) => {
       state.entities.push({
         kind: 'obstacle',
-        type: 'rejeito',
+        type: idx % 2 === 0 ? 'rejeito' : 'pilha',
         x: sx,
-        y: 36,
+        y: 28 - idx * 34,
         size: obsSize,
-        vx: -25,
-        vy: 330,
+        vx: -48 - idx * 10,
+        vy: 375 + idx * 18,
         bossProj: true,
         rainProj: true,
       });
-    }
+    });
     b.rainPendingSpots = [];
     // Recompensa imediata por sobreviver: reciclável capturável garantido!
     const rewardShot = buildBossShot(getBossActParams(3), true, true);
-    state.boss.burstQueue.push(rewardShot);
+    state.boss.burstQueue.unshift(rewardShot);
   }
 
   function triggerBossActTransition(newAct) {
@@ -1972,7 +2101,7 @@ window.GameEngine = (() => {
     }
 
     state.animTime += dt;
-    if (state.mode === 'phase' || state.mode === 'sorting') {
+    if (state.mode === 'phase' || state.mode === 'truck') {
       state.phaseActiveTime += dt;
     } else if (state.mode === 'boss') {
       state.bossActiveTime += dt;
@@ -1998,10 +2127,288 @@ window.GameEngine = (() => {
       if (state.aerialWarnings[i].life <= 0) state.aerialWarnings.splice(i, 1);
     }
 
+    // =====================================================================
+    // MODO FASE 2B — CAMINHÃO TOP-DOWN (3 FAIXAS · SÓ RECICLÁVEIS + DOURADOS)
+    // =====================================================================
+    if (state.mode === 'truck' && state.topDown) {
+      const cfg = window.GAME_CONFIG.phases[state.phaseIndex];
+      const td = state.topDown;
+      const layout = window.Sprites.getTopDownRoadLayout(W, H);
+      state.elapsed += dt;
+      state.idleTime += dt;
+      if (td.invulnTimer > 0) td.invulnTimer = Math.max(0, td.invulnTimer - dt);
+
+      const pct = Math.min(1, state.elapsed / state.duration);
+      const mult = (cfg.speedMultStart || 1.0) + ((cfg.speedMultEnd || 1.42) - (cfg.speedMultStart || 1.0)) * pct;
+      td.roadSpeed = Math.round(275 * mult);
+      td.scrollY += td.roadSpeed * dt;
+
+      const newSub = pct >= 0.85 ? 2 : pct >= 0.50 ? 1 : 0;
+      if (newSub !== state.subZone) {
+        state.subZone = newSub;
+        if (newSub === 2) {
+          state.bannerTitle = '🏭 CHEGANDO À COOPERATIVA BEIJA-FLOR!';
+          state.bannerSub = 'Reta final da coleta — garanta os últimos recicláveis!';
+          state.bannerTimer = 2.0;
+        }
+      }
+
+      if (!state.checkpointReached && pct >= 0.50) {
+        state.checkpointReached = true;
+        td.checkpointBannerY = -28;
+        state.checkpointData = {
+          elapsed: state.elapsed,
+          phaseActiveTime: state.phaseActiveTime,
+          score: state.score,
+          recyclablesCollected: state.recyclablesCollected,
+          organicsCollected: state.organicsCollected,
+          phaseScore: state.phaseScore,
+          phaseRecyclables: state.phaseRecyclables,
+          phaseOrganics: state.phaseOrganics,
+          phaseItems: { ...state.phaseItems },
+          subZone: 1,
+          birdSaveAvailable: state.birdSaveAvailable,
+        };
+        state.bannerTitle = '🚩 CHECKPOINT · 4,0 KM!';
+        state.bannerSub = 'Entrando na estrada rural rumo à Cooperativa Beija-Flor!';
+        state.bannerTimer = 2.2;
+        window.SoundFX.checkpoint();
+        spawnVfx('confetti', W / 2, layout.truckY - 50, 120, 0.8);
+      }
+      if (td.checkpointBannerY !== null) {
+        td.checkpointBannerY += td.roadSpeed * dt;
+        if (td.checkpointBannerY > H + 80) td.checkpointBannerY = null;
+      }
+
+      const targetX = layout.lanes[td.lane];
+      const dx = targetX - td.truckX;
+      td.truckX += dx * Math.min(1, dt * 15);
+      const desiredTilt = Math.max(-0.18, Math.min(0.18, dx * 0.0042));
+      td.tiltRad += (desiredTilt - td.tiltRad) * Math.min(1, dt * 14);
+
+      if (td.goldenSpawned < td.goldenTimes.length && state.elapsed >= td.goldenTimes[td.goldenSpawned]) {
+        const gLane = (td.lane + 1 + (td.goldenSpawned % 2)) % 3;
+        td.goldenSpawned += 1;
+        td.items.push({
+          lane: gLane,
+          x: layout.lanes[gLane],
+          y: -48,
+          type: 'lata_dourada',
+          isGolden: true,
+        });
+        state.bird.callout = '★ OURO +100!';
+        state.bird.calloutTimer = 1.8;
+      }
+
+      td.spawnItemTimer -= dt;
+      if (td.spawnItemTimer <= 0 && state.elapsed < state.duration - 2.2) {
+        const lane = Math.floor(Math.random() * 3);
+        const count = 2 + (Math.random() < 0.55 ? 1 : 0);
+        const rType = randCollectible();
+        for (let k = 0; k < count; k++) {
+          td.items.push({
+            lane,
+            x: layout.lanes[lane],
+            y: -42 - k * 56,
+            type: rType,
+            isGolden: false,
+          });
+        }
+        td.spawnItemTimer = Math.max(0.88, 1.38 - pct * 0.38);
+      }
+
+      td.spawnObsTimer -= dt;
+      if (td.spawnObsTimer <= 0 && state.elapsed > 2.2 && state.elapsed < state.duration - 2.5) {
+        const blockedCount = pct > 0.35 && Math.random() < 0.42 ? 2 : 1;
+        const allLanes = [0, 1, 2];
+        const firstLane = allLanes.splice(Math.floor(Math.random() * allLanes.length), 1)[0];
+        const chosen = [firstLane];
+        if (blockedCount === 2) {
+          chosen.push(allLanes.splice(Math.floor(Math.random() * allLanes.length), 1)[0]);
+        }
+        const safeLane = allLanes[0];
+
+        for (const l of chosen) {
+          const obType = Math.random() < 0.52 ? 'buraco' : 'saco_lixo';
+          td.obstacles.push({
+            lane: l,
+            x: layout.lanes[l],
+            y: -46,
+            size: 46,
+            type: obType,
+          });
+        }
+        if (blockedCount === 2) {
+          td.items.push({
+            lane: safeLane,
+            x: layout.lanes[safeLane],
+            y: -46,
+            type: randCollectible(),
+            isGolden: false,
+          });
+        }
+        if (td.warnedObsCount < 3) {
+          td.warnedObsCount += 1;
+          state.bird.callout = 'DESVIA! ⚠️';
+          state.bird.calloutTimer = 1.3;
+        }
+        const obsInt = (cfg.hazardIntervalStart || 2.2) - ((cfg.hazardIntervalStart || 2.2) - (cfg.hazardIntervalEnd || 1.35)) * pct;
+        td.spawnObsTimer = Math.max(1.25, obsInt);
+      }
+
+      // Hitbox do caminhão MAIS ESTREITA QUE OS ESPELHOS (~54% largura, ~70% altura)
+      const hitW = layout.truckW * 0.54;
+      const hitH = layout.truckH * 0.70;
+      const tLeft = td.truckX - hitW / 2;
+      const tRight = td.truckX + hitW / 2;
+      const tTop = layout.truckY - hitH / 2;
+      const tBottom = layout.truckY + hitH / 2;
+      const phaseCap = cfg.maxScore || 1000;
+
+      for (let i = td.items.length - 1; i >= 0; i--) {
+        const it = td.items[i];
+        it.y += td.roadSpeed * dt;
+        const r = it.isGolden ? 28 : 24;
+        if (it.x + r > tLeft - 8 && it.x - r < tRight + 8 && it.y + r > tTop - 6 && it.y - r < tBottom + 6) {
+          state.streak += 1;
+          const combo = getComboMultiplier(state.streak);
+          const rawPts = it.isGolden ? 100 : 20 * combo;
+          const pts = Math.min(rawPts, Math.max(0, phaseCap - state.phaseScore));
+          state.score += pts;
+          state.phaseScore += pts;
+          state.recyclablesCollected += 1;
+          state.phaseRecyclables += 1;
+          state.itemsCollected += 1;
+          if (it.isGolden) {
+            state.phaseItems.lata_dourada = (state.phaseItems.lata_dourada || 0) + 1;
+            if (!state.goldenCanFoundThisPhase) {
+              state.goldenCanFoundThisPhase = true;
+              state.goldenCansFound += 1;
+            }
+            spawnVfx('sparkle', it.x, it.y, 92, 0.48);
+            addPopup(it.x, it.y - 20, `★ DOURADO! +${pts}`, '#FACC15', '#1B198C');
+            window.SoundFX.rareItem();
+            vibrate([20, 12, 30]);
+          } else {
+            if (it.type in state.phaseItems) state.phaseItems[it.type] += 1;
+            spawnVfx('sparkle', it.x, it.y, 58, 0.3);
+            addPopup(it.x, it.y - 14, combo > 1 ? `+${pts} ♻️ ${combo}×` : `+${pts} ♻️`, '#C8CE4A', '#273E24');
+            window.SoundFX.collect(state.streak);
+            vibrate(10);
+          }
+          td.items.splice(i, 1);
+          continue;
+        }
+        if (it.y > H + 60) td.items.splice(i, 1);
+      }
+
+      for (let i = td.obstacles.length - 1; i >= 0; i--) {
+        const ob = td.obstacles[i];
+        ob.y += td.roadSpeed * dt;
+        const r = 18;
+        if (td.invulnTimer <= 0 && ob.x + r > tLeft && ob.x - r < tRight && ob.y + r > tTop && ob.y - r < tBottom) {
+          td.obstacles.splice(i, 1);
+          if (state.lives === 1 && state.birdSaveAvailable) {
+            state.birdSaveAvailable = false;
+            td.invulnTimer = 1.8;
+            state.shakeTimer = 0.2;
+            state.bird.cheering = true;
+            state.bird.callout = 'TE SALVEI! 🐦';
+            state.bird.calloutTimer = 2.0;
+            spawnVfx('sparkle', td.truckX, layout.truckY - 20, 110, 0.55);
+            addPopup(td.truckX, layout.truckY - 40, '🐦 O BEIJA-FLOR TE SALVOU!', '#FFFDE8', '#15803D');
+            window.SoundFX.birdSave();
+            vibrate([25, 15, 35]);
+            continue;
+          }
+          state.lives -= 1;
+          state.streak = 0;
+          td.invulnTimer = 1.5;
+          state.shakeTimer = 0.28;
+          spawnVfx('dust', td.truckX, layout.truckY, 76, 0.36);
+          addPopup(td.truckX, layout.truckY - 26, ob.type === 'buraco' ? '💥 BURACO!' : '⚠️ SACO NA PISTA!', '#FFFDE8', '#B91C1C');
+          window.SoundFX.potholeHit();
+          vibrate([35, 20, 35]);
+
+          if (state.lives <= 0) {
+            if (state.checkpointReached && state.checkpointData) {
+              const cp = state.checkpointData;
+              state.score = cp.score;
+              state.recyclablesCollected = cp.recyclablesCollected;
+              state.organicsCollected = cp.organicsCollected;
+              state.itemsCollected = cp.recyclablesCollected + cp.organicsCollected;
+              state.phaseScore = cp.phaseScore;
+              state.phaseRecyclables = cp.phaseRecyclables;
+              state.phaseOrganics = cp.phaseOrganics;
+              state.phaseActiveTime = cp.phaseActiveTime;
+              state.phaseItems = { ...cp.phaseItems };
+              state.elapsed = cp.elapsed;
+              state.subZone = cp.subZone;
+              state.birdSaveAvailable = Boolean(cp.birdSaveAvailable);
+              state.bannerTitle = '🚩 VOLTANDO DO CHECKPOINT (4,0 KM)!';
+              state.bannerSub = '1ª metade garantida! Respire e siga até a Cooperativa!';
+            } else {
+              state.score = state.scoreAtPhaseStart;
+              state.recyclablesCollected = state.recyclablesAtPhaseStart;
+              state.organicsCollected = state.organicsAtPhaseStart;
+              state.itemsCollected = state.recyclablesCollected + state.organicsCollected;
+              state.phaseScore = 0;
+              state.phaseRecyclables = 0;
+              state.phaseOrganics = 0;
+              state.phaseActiveTime = 0;
+              state.phaseItems = emptyPhaseItems();
+              state.elapsed = 0;
+              state.subZone = 0;
+              state.birdSaveAvailable = true;
+              td.goldenSpawned = 0;
+              state.bannerTitle = 'TENTANDO DE NOVO!';
+              state.bannerSub = 'Os pontos desta fase recomeçam do zero.';
+            }
+            state.lives = 3;
+            state.streak = 0;
+            td.lane = 1;
+            td.truckX = layout.lanes[1];
+            td.tiltRad = 0;
+            td.items = [];
+            td.obstacles = [];
+            td.invulnTimer = 1.8;
+            td.spawnObsTimer = 1.6;
+            state.bannerTimer = 2.2;
+          }
+          continue;
+        }
+        if (ob.y > H + 60) td.obstacles.splice(i, 1);
+      }
+
+      const activeGolden = td.items.find((it) => it.isGolden && it.y > -20 && it.y < layout.truckY);
+      const birdTargetX = activeGolden
+        ? activeGolden.x + (activeGolden.lane === 2 ? -34 : 34)
+        : Math.max(28, Math.min(W - 28, td.truckX + (td.lane === 2 ? -56 : 56)));
+      const birdTargetY = activeGolden
+        ? Math.max(70, activeGolden.y + 10)
+        : layout.truckY - 26 + Math.sin(state.animTime * 5) * 10;
+      state.bird.x += (birdTargetX - state.bird.x) * Math.min(1, dt * 7);
+      state.bird.y += (birdTargetY - state.bird.y) * Math.min(1, dt * 7);
+      if (state.bird.calloutTimer > 0) {
+        state.bird.calloutTimer -= dt;
+        if (state.bird.calloutTimer <= 0) {
+          state.bird.callout = '';
+          state.bird.cheering = false;
+        }
+      }
+
+      updateParticlesAndPopups(dt);
+      notifyHud();
+      if (state.elapsed >= state.duration) {
+        finishPhase();
+      }
+      return;
+    }
+
     updateBird(dt);
 
     // =====================================================================
-    // MODO TRIAGEM NA ESTEIRA (Fase 3 central, ~20s!)
+    // MODO TRIAGEM NA ESTEIRA DEDICADO (60 SEGUNDOS!)
     // =====================================================================
     if (state.mode === 'sorting' && state.sorting) {
       const s = state.sorting;
@@ -2009,9 +2416,12 @@ window.GameEngine = (() => {
       if (s.sortAnimTimer > 0) s.sortAnimTimer = Math.max(0, s.sortAnimTimer - dt);
       if (s.perfectCelebration > 0) s.perfectCelebration = Math.max(0, s.perfectCelebration - dt);
 
+      const prog = Math.min(1, s.elapsed / s.duration);
+      const interval = Math.max(0.90, 1.60 - prog * 0.70);
+      s.beltSpeed = Math.round((isPortraitMode ? 120 : 155) + prog * (isPortraitMode ? 88 : 115));
+
       s.spawnTimer -= dt;
-      const interval = Math.max(0.85, 1.55 - (s.elapsed / s.duration) * 0.55);
-      if (s.spawnTimer <= 0 && s.elapsed < s.duration - 1.2 && s.items.length < 4) {
+      if (s.spawnTimer <= 0 && s.elapsed < s.duration - 1.0 && s.items.length < 4) {
         spawnSortingItem();
         s.spawnTimer = interval;
       }
@@ -2019,15 +2429,14 @@ window.GameEngine = (() => {
       for (let i = s.items.length - 1; i >= 0; i--) {
         const it = s.items[i];
         it.x -= s.beltSpeed * dt;
+        // Item que sai da esteira sem toque = só perde a chance, SEM punição!
         if (it.x < -36) {
           s.items.splice(i, 1);
-          s.errors += 1;
-          s.streak = 0;
         }
       }
 
       for (let i = s.flying.length - 1; i >= 0; i--) {
-        s.flying[i].t += dt * 3.2;
+        s.flying[i].t += dt * 3.4;
         if (s.flying[i].t >= 1) s.flying.splice(i, 1);
       }
 
@@ -2091,7 +2500,9 @@ window.GameEngine = (() => {
             phaseIndex: state.phaseIndex,
             phaseName: cfg.name,
             hasQuizAfter: Boolean(cfg.hasQuizAfter),
+            quizBeforeSorting: Boolean(cfg.quizBeforeSorting),
             loadingTruckAfter: Boolean(cfg.loadingTruckAfter),
+            isTopDownTruck: Boolean(cfg.isTopDownTruck),
             quizAlreadyDone: Boolean(rec && rec.quizDone),
             phaseItems: { ...state.phaseItems },
             attemptScore: state.phaseScore,
@@ -2104,7 +2515,6 @@ window.GameEngine = (() => {
             bestOrganics: rec ? rec.bestOrganics : state.phaseOrganics,
             goldenFound: Boolean(rec && rec.goldenFound),
             improvedRecord: Boolean(rec && rec.improvedLastRun),
-            truckCargoBonus: cfg.isTruckPhase ? state.truck.cargoBonus : 0,
             totalScore: state.score,
             totalRecyclables: state.recyclablesCollected,
             totalOrganics: state.organicsCollected,
@@ -2122,22 +2532,12 @@ window.GameEngine = (() => {
       const cfg = window.GAME_CONFIG.phases[state.phaseIndex];
       const pct = Math.min(1, state.elapsed / state.duration);
 
-      // Dispara a mini-etapa central de TRIAGEM NA ESTEIRA na Fase 3 (aos 18s, logo após o checkpoint!)
-      if (cfg.hasSortingStage && (!state.sorting || !state.sorting.done) && state.elapsed >= 18.0) {
-        startSortingStage();
-        return;
-      }
-
-      if (cfg.isTruckPhase) {
-        updateTruckEvents(dt);
-      }
-
       const startM = cfg.speedMultStart || 1.0;
-      const endM = cfg.speedMultEnd || 1.25;
-      const postCpM = cfg.speedMultPostCp || Math.min(startM + 0.08, endM);
+      const endM = cfg.speedMultEnd || 1.24;
+      const postCpM = cfg.speedMultPostCp || Math.min(startM + 0.06, endM);
       let desiredMult;
       if (pct < 0.50) {
-        desiredMult = startM + (endM * 0.88 - startM) * (pct / 0.50);
+        desiredMult = startM + (endM * 0.86 - startM) * (pct / 0.50);
       } else {
         desiredMult = postCpM + (endM - postCpM) * ((pct - 0.50) / 0.50);
       }
@@ -2151,7 +2551,7 @@ window.GameEngine = (() => {
 
       const zoneCount = (cfg.subZones && cfg.subZones.length) || 3;
       const newSub = Math.min(zoneCount - 1, Math.floor(pct * zoneCount));
-      if (newSub !== state.subZone && !(cfg.hasSortingStage && newSub === 1)) {
+      if (newSub !== state.subZone) {
         state.subZone = newSub;
         if (cfg.subZones && cfg.subZones[newSub]) {
           state.bannerTitle = `📍 ${cfg.subZones[newSub].toUpperCase()}`;
@@ -2160,8 +2560,7 @@ window.GameEngine = (() => {
         }
       }
 
-      // Pré-aquece os assets do Chefão em 75% da Fase 3 (índice 3)
-      if (state.phaseIndex === window.GAME_CONFIG.phases.length - 1 && !state.bossWarmed && pct >= 0.74) {
+      if (state.phaseIndex === window.GAME_CONFIG.phases.length - 1 && !state.bossWarmed && pct >= 0.65) {
         state.bossWarmed = true;
         if (window.Sprites && window.Sprites.warmBossAssets) {
           window.Sprites.warmBossAssets();
@@ -2170,33 +2569,33 @@ window.GameEngine = (() => {
 
       if (state.breatherTimer > 0) {
         state.breatherTimer = Math.max(0, state.breatherTimer - dt);
-      } else if (state.elapsed > 18) {
+      } else if (state.elapsed > 14) {
         state.burstElapsed += dt;
-        if (state.burstElapsed >= 7.0) {
+        if (state.burstElapsed >= 6.5) {
           state.burstElapsed = 0;
-          state.breatherTimer = 2.8;
+          state.breatherTimer = 3.0;
         }
       }
 
-      // Checkpoint: na Fase 3 vem ANTES da esteira (~28% = ~15.4s); nas demais na metade (~47.5%)
-      const cpPct = cfg.hasSortingStage ? 0.27 : 0.475;
+      // Checkpoint: nasce em 43% para o herói cruzar exatamente na metade (~50%)!
+      const cpPct = 0.43;
       if (!state.checkpointSpawned && pct >= cpPct) {
         state.checkpointSpawned = true;
         state.checkpointFlag = { x: W + 70, triggered: state.checkpointReached };
-        state.hazardCooldown = Math.max(state.hazardCooldown, 1.9);
-        state.entities = state.entities.filter((e) => !((e.kind === 'obstacle' || e.kind === 'physical') && e.x > W - 180));
+        state.hazardCooldown = Math.max(state.hazardCooldown, 2.2);
+        state.entities = state.entities.filter((e) => !((e.kind === 'obstacle' || e.kind === 'physical') && e.x > W - 200));
       }
 
       if (state.phaseIndex > 0 && !state.block1Spawned && pct >= 0.20) {
         state.block1Spawned = true;
         spawnSurpriseBlock(`p${state.phaseIndex}_b1`, false);
       }
-      if (!state.block2Spawned && pct >= 0.74) {
+      if (!state.block2Spawned && pct >= 0.72) {
         state.block2Spawned = true;
         spawnSurpriseBlock(`p${state.phaseIndex}_b2`, true);
       }
 
-      if (!state.secretCanSpawned && pct >= 0.64) {
+      if (!state.secretCanSpawned && pct >= 0.62) {
         state.secretCanSpawned = true;
         spawnPlatformWithRoute(W + 80, true);
       }
@@ -2242,7 +2641,6 @@ window.GameEngine = (() => {
     if (state.checkpointFlag) {
       state.checkpointFlag.x -= state.speed * dt;
       if (!state.checkpointFlag.triggered && state.checkpointFlag.x <= state.hero.x + HERO_W * 0.65) {
-        const cfg = window.GAME_CONFIG.phases[state.phaseIndex];
         state.checkpointFlag.triggered = true;
         state.checkpointReached = true;
         state.checkpointData = {
@@ -2256,15 +2654,17 @@ window.GameEngine = (() => {
           phaseOrganics: state.phaseOrganics,
           phaseItems: { ...state.phaseItems },
           subZone: state.subZone,
-          truckPileCount: state.truck ? state.truck.pileCount : 0,
+          birdSaveAvailable: state.birdSaveAvailable,
         };
+        state.breatherTimer = Math.max(state.breatherTimer, 2.8);
+        state.hazardCooldown = Math.max(state.hazardCooldown, 2.2);
         state.bird.cheering = true;
         state.bird.cheerTimer = 1.6;
         state.bird.callout = 'SALVO! 🚩';
-        state.bird.calloutTimer = 1.5;
-        state.bannerTitle = cfg.isTruckPhase ? '🚩 METADE DO TRAJETO · 4,0 KM!' : '🚩 CHECKPOINT!';
-        state.bannerSub = 'Seu progresso até aqui está salvo!';
-        state.bannerTimer = 1.8;
+        state.bird.calloutTimer = 1.6;
+        state.bannerTitle = '🚩 CHECKPOINT!';
+        state.bannerSub = 'Metade garantida — tempo, pontos e salvamento salvos!';
+        state.bannerTimer = 1.9;
         window.SoundFX.checkpoint();
         spawnVfx('confetti', state.checkpointFlag.x, GROUND_Y - 82, 100, 0.7);
         spawnVfx('sparkle', state.checkpointFlag.x, GROUND_Y - 82, 92, 0.5);
@@ -2423,32 +2823,37 @@ window.GameEngine = (() => {
           b.animState = b.telegraphTimer > 0 ? 'windup' : 'idle';
         }
       }
+      if (b.critCooldown > 0) {
+        b.critCooldown = Math.max(0, b.critCooldown - dt);
+      }
       b.timeSinceCapturable += dt;
       b.timeSinceRecyclable += dt;
 
-      // Ato 2: ESCUDO DE SACO por 2s a cada ~12s!
+      // Ato 2: ESCUDO DE SACO por 2,6s a cada 9,5s (bem perceptível + aviso do Beija-flor!)
       if (b.act === 2) {
         if (b.bagShieldTimer > 0) {
           b.bagShieldTimer = Math.max(0, b.bagShieldTimer - dt);
         } else {
           b.bagShieldCooldown -= dt;
           if (b.bagShieldCooldown <= 0) {
-            b.bagShieldTimer = 2.0;
-            b.bagShieldCooldown = 12.0;
+            b.bagShieldTimer = 2.6;
+            b.bagShieldCooldown = 9.5;
             window.SoundFX.shieldClang();
-            addPopup(b.x + b.w * 0.3, b.y + 18, '🛡️ ESCUDO DE SACO (2s)!', '#FCA5A5', '#7F1D1D');
+            addPopup(b.x + b.w * 0.3, b.y + 18, '🛡️ ESCUDO! ESPERE ABRIR!', '#FCA5A5', '#7F1D1D');
+            state.bird.callout = 'ESPERE! 🛡️';
+            state.bird.calloutTimer = 2.2;
           }
         }
       } else {
         b.bagShieldTimer = 0;
       }
 
-      // Ato 3: ponto fraco + CHUVA DE REJEITO!
+      // Ato 3: ponto fraco + CHUVA DE REJEITO (a cada 8,5s, 4 rejeitos escalonados!)
       if (b.act === 3) {
         b.weakSpotTimer -= dt;
         if (b.weakSpotTimer <= 0) {
           b.weakSpotOpen = !b.weakSpotOpen;
-          b.weakSpotTimer = b.weakSpotOpen ? 1.5 : 1.0;
+          b.weakSpotTimer = b.weakSpotOpen ? 1.6 : 1.1;
         }
         if (b.rainTelegraphTimer > 0) {
           b.rainTelegraphTimer -= dt;
@@ -2458,7 +2863,7 @@ window.GameEngine = (() => {
         } else {
           b.rainCooldown -= dt;
           if (b.rainCooldown <= 0) {
-            b.rainCooldown = 11.5;
+            b.rainCooldown = 8.5;
             triggerBossRejectRain();
           }
         }
@@ -2494,29 +2899,33 @@ window.GameEngine = (() => {
         }
       }
 
-      // Impacto dos arremessos no Chefão (28 meios-pontos / 14 segmentos):
-      // Reciclável: comum 2 / crítico 3; Orgânico: comum 1 / crítico 2.
-      // Super Lançamento (Nível 3): +1 meio-ponto extra + +150 pts (NÃO dobra mais o dano!).
+      // Impacto dos arremessos no Chefão (32 meios-pontos / 16 segmentos — 12–16 arremessos bons!):
+      // Resistência a crítico repetido: crítico em cooldown (5,5s) vale dano normal!
       for (let i = state.thrownBins.length - 1; i >= 0; i--) {
         const tb = state.thrownBins[i];
         tb.t += dt / tb.duration;
         tb.angle += dt * 13;
         if (tb.t >= 1) {
-          // Escudo de Saco no Ato 2 bloqueia arremesso sem tirar HP!
           if (b.bagShieldTimer > 0) {
             spawnVfx('dust', tb.targetX - 18, tb.targetY, 72, 0.36);
             addPopup(tb.targetX - 24, tb.targetY - 22, '🛡️ ESCUDO! ESPERE ABRIR!', '#FCA5A5', '#991B1B');
             window.SoundFX.shieldClang();
             vibrate(25);
+            if (tb.isCrit) b.critCooldown = 0; // crítico bloqueado pelo escudo não gasta o cooldown
             state.thrownBins.splice(i, 1);
             continue;
           }
 
           const isOrganic = tb.itemKind === 'organic';
-          const baseHalf = isOrganic ? (tb.isCrit ? 2 : 1) : (tb.isCrit ? 3 : 2);
+          const critBlockedBySpam = Boolean(tb.critBlocked);
+          const effectiveCrit = Boolean(tb.isCrit);
+
+          const baseHalf = isOrganic ? (effectiveCrit ? 2 : 1) : (effectiveCrit ? 3 : 2);
           const dmgHalf = tb.isSuper ? baseHalf + 1 : baseHalf;
-          const basePts = isOrganic ? (tb.isCrit ? 50 : 25) : (tb.isCrit ? 100 : 50);
-          const pts = tb.isSuper ? basePts + 150 : basePts;
+          const basePts = isOrganic ? (effectiveCrit ? 50 : 25) : (effectiveCrit ? 100 : 50);
+          const rawPts = tb.isSuper ? basePts + 150 : basePts;
+          const bossCap = b.maxScore || 1800;
+          const pts = Math.min(rawPts, Math.max(0, bossCap - state.bossScoreGained));
 
           b.hpHalfPoints = Math.max(0, b.hpHalfPoints - dmgHalf);
           b.hitsLanded += 1;
@@ -2526,22 +2935,22 @@ window.GameEngine = (() => {
           state.score += pts;
           state.bossScoreGained += pts;
 
-          b.momentumBoost = Math.max(-0.08, b.momentumBoost - dmgHalf * 0.020);
+          b.momentumBoost = Math.max(-0.08, b.momentumBoost - dmgHalf * 0.018);
           recomputeBossTargetScale();
           if (!tb.isSuper) {
-            addHeroForceSteps(tb.isCrit ? 2 : 1);
+            addHeroForceSteps(effectiveCrit ? 2 : 1);
           }
 
           const segLabel = (dmgHalf / 2).toFixed(dmgHalf % 2 === 1 ? 1 : 0);
-          spawnVfx('explosion', tb.targetX, tb.targetY, tb.isSuper ? 148 : tb.isCrit ? 124 : 94, 0.46);
+          spawnVfx('explosion', tb.targetX, tb.targetY, tb.isSuper ? 148 : effectiveCrit ? 124 : 94, 0.46);
           if (tb.isSuper) {
-            b.critsLanded += tb.isCrit ? 1 : 0;
+            b.critsLanded += effectiveCrit ? 1 : 0;
             state.shakeTimer = 0.36;
             spawnVfx('sparkle', tb.targetX, tb.targetY, 140, 0.52);
             addPopup(tb.targetX - 10, tb.targetY - 26, `⚡ SUPER! -${segLabel} HP (+${pts})`, '#FACC15', '#1B198C');
             window.SoundFX.criticalHit();
             vibrate([35, 20, 50]);
-          } else if (tb.isCrit) {
+          } else if (effectiveCrit) {
             b.critsLanded += 1;
             state.teachSuccess.bossCrit += 1;
             state.shakeTimer = 0.28;
@@ -2557,13 +2966,15 @@ window.GameEngine = (() => {
             vibrate([30, 20, 40]);
           } else {
             state.shakeTimer = 0.18;
-            const showTip = !state.teachSuccess.bossNormalTipShown;
+            const showTip = !state.teachSuccess.bossNormalTipShown && !critBlockedBySpam;
             if (showTip) state.teachSuccess.bossNormalTipShown = true;
             addPopup(
               tb.targetX - 10,
               tb.targetY - 24,
-              showTip
-                ? `-${segLabel} HP (+${pts}) · Pule p/ CRÍTICO!`
+              critBlockedBySpam
+                ? `-${segLabel} HP (+${pts}) · Aguarde o brilho!`
+                : showTip
+                ? `-${segLabel} HP (+${pts}) · Pule no brilho = CRÍTICO!`
                 : isOrganic
                 ? `🍌 -${segLabel} HP (+${pts})`
                 : `♻️ -${segLabel} HP (+${pts})`,
@@ -2576,7 +2987,7 @@ window.GameEngine = (() => {
 
           state.thrownBins.splice(i, 1);
 
-          // Atos em 28 meios-pontos: Ato 1 (28->20), Ato 2 (20->10), Ato 3 (10->0)
+          // Atos em 32 meios-pontos: Ato 1 (32->22), Ato 2 (22->11), Ato 3 (11->0)
           if (b.hpHalfPoints <= 0) {
             state.slowMoTimer = 0.38;
             b.scale = 0.55;
@@ -2599,9 +3010,9 @@ window.GameEngine = (() => {
             window.SoundFX.victory();
             notifyHud();
             return;
-          } else if (b.hpHalfPoints <= 20 && b.act < 2) {
+          } else if (b.hpHalfPoints <= 22 && b.act < 2) {
             triggerBossActTransition(2);
-          } else if (b.hpHalfPoints <= 10 && b.act < 3) {
+          } else if (b.hpHalfPoints <= 11 && b.act < 3) {
             triggerBossActTransition(3);
           }
         }
@@ -2615,8 +3026,8 @@ window.GameEngine = (() => {
     const hbH = isDucking ? Math.round(HERO_H * 0.42) : Math.round(HERO_H * 0.80);
     const hbY = isDucking ? GROUND_Y - hbH - 2 : hero.y + Math.round(HERO_H * 0.14);
 
-    const maxPhaseScore = window.GAME_CONFIG.maxPhaseScore || 1550;
     const activePhaseCfg = window.GAME_CONFIG.phases[state.phaseIndex];
+    const maxPhaseScore = (activePhaseCfg && activePhaseCfg.maxScore) || window.GAME_CONFIG.maxPhaseScore || 900;
 
     for (let i = state.entities.length - 1; i >= 0; i--) {
       const ent = state.entities[i];
@@ -2977,11 +3388,11 @@ window.GameEngine = (() => {
               state.phaseItems = { ...cp.phaseItems };
               state.elapsed = cp.elapsed;
               state.subZone = cp.subZone;
-              if (state.truck) state.truck.pileCount = cp.truckPileCount || 0;
-              state.currentSpeedMult = cfg.speedMultPostCp || 1.10;
+              state.birdSaveAvailable = Boolean(cp.birdSaveAvailable);
+              state.currentSpeedMult = cfg.speedMultPostCp || 1.08;
               state.speed = Math.round(state.baseSpeed * state.currentSpeedMult);
               state.bannerTitle = '🚩 VOLTANDO DO CHECKPOINT!';
-              state.bannerSub = '1ª metade garantida! Respire e siga firme!';
+              state.bannerSub = '1ª metade garantida! Tempo, pontos e salvamento restaurados!';
             } else {
               state.score = state.scoreAtPhaseStart;
               state.recyclablesCollected = state.recyclablesAtPhaseStart;
@@ -2995,7 +3406,7 @@ window.GameEngine = (() => {
               state.elapsed = 0;
               state.subZone = 0;
               state.phase1TeachStep = 0;
-              if (state.truck) state.truck.pileCount = 0;
+              state.birdSaveAvailable = true;
               state.currentSpeedMult = cfg.speedMultStart || 1.0;
               state.speed = Math.round(state.baseSpeed * state.currentSpeedMult);
               state.bannerTitle = 'TENTANDO DE NOVO!';
@@ -3024,63 +3435,7 @@ window.GameEngine = (() => {
 
     // Conclusão da fase
     if (state.mode === 'phase' && state.elapsed >= state.duration) {
-      const idx = state.phaseIndex;
-      const cfg = window.GAME_CONFIG.phases[idx];
-
-      // Fase 2B (Dentro do Caminhão): bônus proporcional "CARGA COMPLETA +150"!
-      if (cfg.isTruckPhase && state.truck) {
-        const fill = Math.min(1, state.truck.pileCount / Math.max(1, state.truck.pileTarget));
-        const bonus = Math.round(fill * 150);
-        state.truck.cargoBonus = bonus;
-        state.phaseScore += bonus;
-        state.score += bonus;
-      }
-
-      const attemptStars = Math.max(1, state.lives);
-      const prev = state.phaseRecords[idx];
-      const isBetter = !prev || state.phaseScore > prev.bestScore || (state.phaseScore === prev.bestScore && attemptStars > prev.bestStars);
-
-      state.phaseRecords[idx] = {
-        bestScore: isBetter ? state.phaseScore : prev.bestScore,
-        bestStars: isBetter ? attemptStars : prev.bestStars,
-        bestRecyclables: isBetter ? state.phaseRecyclables : prev.bestRecyclables,
-        bestOrganics: isBetter ? state.phaseOrganics : prev.bestOrganics,
-        bestActiveTime: isBetter ? state.phaseActiveTime : prev.bestActiveTime,
-        bestItems: isBetter ? { ...state.phaseItems } : { ...prev.bestItems },
-        quizDone: prev ? prev.quizDone : false,
-        quizBonus: prev ? prev.quizBonus : 0,
-        quizCorrect: prev ? prev.quizCorrect : false,
-        goldenFound: Boolean((prev && prev.goldenFound) || state.goldenCanFoundThisPhase),
-        improvedLastRun: Boolean(prev && isBetter && state.phaseScore > prev.bestScore),
-      };
-
-      const consolidated = computeConsolidatedScoreUpTo(-1);
-      state.score = consolidated.total;
-      state.recyclablesCollected = consolidated.rec;
-      state.organicsCollected = consolidated.org;
-      state.itemsCollected = consolidated.rec + consolidated.org;
-      state.goldenCansFound = consolidated.golden;
-      state.phaseStars[idx] = state.phaseRecords[idx].bestStars;
-
-      state.mode = 'celebrate';
-      state.celebrateTimer = 1.45;
-      state.entities = [];
-      state.platforms = [];
-      state.surpriseBlocks = [];
-      state.checkpointFlag = null;
-      state.popups = [];
-      state.aerialWarnings = [];
-      resetHeroPosition();
-      clearInputs();
-      state.bannerTitle = cfg.isTruckPhase && state.truck.cargoBonus > 0
-        ? `🚛 CHEGOU! CARGA +${state.truck.cargoBonus} PTS`
-        : '🎉 FASE SUPERADA!';
-      state.bannerSub = `${'⭐'.repeat(attemptStars)} ${cfg.name}`;
-      state.bannerTimer = 1.45;
-      spawnVfx('confetti', W / 2, 160, 160, 0.9);
-      window.SoundFX.phaseClear();
-      vibrate([35, 30, 55]);
-      notifyHud();
+      finishPhase();
       return;
     }
 
@@ -3099,6 +3454,54 @@ window.GameEngine = (() => {
       return;
     }
 
+    notifyHud();
+  }
+
+  function finishPhase() {
+    const idx = state.phaseIndex;
+    const cfg = window.GAME_CONFIG.phases[idx];
+    const attemptStars = Math.max(1, state.lives);
+    const prev = state.phaseRecords[idx];
+    const isBetter = !prev || state.phaseScore > prev.bestScore || (state.phaseScore === prev.bestScore && attemptStars > prev.bestStars);
+
+    state.phaseRecords[idx] = {
+      bestScore: isBetter ? state.phaseScore : prev.bestScore,
+      bestStars: isBetter ? attemptStars : prev.bestStars,
+      bestRecyclables: isBetter ? state.phaseRecyclables : prev.bestRecyclables,
+      bestOrganics: isBetter ? state.phaseOrganics : prev.bestOrganics,
+      bestActiveTime: isBetter ? state.phaseActiveTime : prev.bestActiveTime,
+      bestItems: isBetter ? { ...state.phaseItems } : { ...prev.bestItems },
+      quizDone: prev ? prev.quizDone : false,
+      quizBonus: prev ? prev.quizBonus : 0,
+      quizCorrect: prev ? prev.quizCorrect : false,
+      goldenFound: Boolean((prev && prev.goldenFound) || state.goldenCanFoundThisPhase),
+      improvedLastRun: Boolean(prev && isBetter && state.phaseScore > prev.bestScore),
+    };
+
+    const consolidated = computeConsolidatedScoreUpTo(-1);
+    state.score = consolidated.total + (state.sortingScoreGained || 0);
+    state.recyclablesCollected = consolidated.rec + (state.sortingRecyclablesGained || 0);
+    state.organicsCollected = consolidated.org + (state.sortingOrganicsGained || 0);
+    state.itemsCollected = state.recyclablesCollected + state.organicsCollected;
+    state.goldenCansFound = consolidated.golden;
+    state.phaseStars[idx] = state.phaseRecords[idx].bestStars;
+
+    state.mode = 'celebrate';
+    state.celebrateTimer = 1.35;
+    state.entities = [];
+    state.platforms = [];
+    state.surpriseBlocks = [];
+    state.checkpointFlag = null;
+    state.popups = [];
+    state.aerialWarnings = [];
+    resetHeroPosition();
+    clearInputs();
+    state.bannerTitle = cfg.isTopDownTruck ? '🚛 CHEGAMOS À COOPERATIVA!' : '🎉 FASE SUPERADA!';
+    state.bannerSub = `${'⭐'.repeat(attemptStars)} ${cfg.name}`;
+    state.bannerTimer = 1.35;
+    spawnVfx('confetti', W / 2, 160, 160, 0.9);
+    window.SoundFX.phaseClear();
+    vibrate([35, 30, 55]);
     notifyHud();
   }
 
@@ -3128,16 +3531,18 @@ window.GameEngine = (() => {
     state.mode = 'idle';
     const timeLeft = Math.max(0, state.duration - state.elapsed);
     const segmentsRemoved = Math.floor((state.boss.maxHalfPoints - state.boss.hpHalfPoints) / 2);
+    const bossCap = state.boss.maxScore || 1800;
     clearTransientEffects();
     if (won) {
       state.bossDefeated = true;
       state.bossPartialBonus = 0;
       const timeBonus = state.boss.lostTimeBonus ? 0 : Math.round(timeLeft * 3);
-      state.score += 250 + timeBonus;
-      state.bossScoreGained += 250 + timeBonus;
+      const bonus = Math.min(250 + timeBonus, Math.max(0, bossCap - state.bossScoreGained));
+      state.score += bonus;
+      state.bossScoreGained += bonus;
     } else {
       state.bossDefeated = false;
-      const partial = Math.max(0, segmentsRemoved * 30);
+      const partial = Math.min(Math.max(0, segmentsRemoved * 30), Math.max(0, bossCap - state.bossScoreGained));
       state.bossPartialBonus = partial;
       state.score += partial;
       state.bossScoreGained += partial;
@@ -3151,10 +3556,25 @@ window.GameEngine = (() => {
     if (!ctx || !state) return;
     ctx.clearRect(0, 0, W, H);
 
-    // Desenho dedicado da Etapa de Triagem na Esteira (Fase 3 central!)
+    // Desenho dedicado da Etapa de Triagem na Esteira (60s!)
     if (state.mode === 'sorting' && state.sorting) {
       window.Sprites.drawSortingStage(ctx, W, H, GROUND_Y, state.animTime, state.sorting, state.heroId, state.bird);
       for (const fx of state.vfx) window.Sprites.drawVfxSprite(ctx, fx);
+      drawPopupsAndBanner(false);
+      return;
+    }
+
+    // Desenho dedicado da Fase 2B — Caminhão Top-Down!
+    if (state.mode === 'truck' && state.topDown) {
+      ctx.save();
+      if (state.shakeTimer > 0) {
+        const mag = Math.min(1, state.shakeTimer / 0.25) * 7;
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
+      const phaseProgress = state.duration > 0 ? Math.min(1, state.elapsed / state.duration) : 0;
+      window.Sprites.drawTopDownTruckStage(ctx, W, H, state.topDown, state.animTime, phaseProgress, state.bird, state.bannerTimer > 0);
+      for (const fx of state.vfx) window.Sprites.drawVfxSprite(ctx, fx);
+      ctx.restore();
       drawPopupsAndBanner(false);
       return;
     }
@@ -3167,16 +3587,12 @@ window.GameEngine = (() => {
 
     const isBossMode = state.mode === 'boss' || state.mode === 'boss_capture' || state.mode === 'boss_timeout';
     const cfg = window.GAME_CONFIG.phases[state.phaseIndex];
-    const bgType = isBossMode ? 'boss' : cfg.bgType;
+    const bgType = isBossMode ? 'boss' : (cfg.isTopDownTruck ? 'caminho' : cfg.bgType);
     const phaseProgress = state.duration > 0 ? Math.min(1, state.elapsed / state.duration) : 0;
-
-    const truckExtra = bgType === 'caminhao' && state.truck
-      ? { ...state.truck, compostCharge: state.compostCharge }
-      : null;
 
     window.Sprites.drawBackground(
       ctx, bgType, W, H, GROUND_Y, state.scrollX, state.animTime,
-      state.subZone, phaseProgress, state.currentSpeedMult || 1, truckExtra
+      state.subZone, phaseProgress, state.currentSpeedMult || 1
     );
 
     if (state.checkpointFlag) {
@@ -3203,6 +3619,7 @@ window.GameEngine = (() => {
         act: state.boss.act,
         animState: state.boss.animState,
         weakSpotOpen: state.boss.weakSpotOpen,
+        critWindowOpen: state.boss.critCooldown <= 0 && state.boss.bagShieldTimer <= 0,
         bagShieldActive: state.boss.bagShieldTimer > 0,
         captureProgress: capProg,
         bossScale: state.boss.scale,
@@ -3455,7 +3872,7 @@ window.GameEngine = (() => {
       const alpha = Math.min(1, state.bannerTimer * 1.5);
       const bw = Math.min(W - 24, 460);
       const bh = 52;
-      const by = offsetForBossHud ? 40 : 8;
+      const by = offsetForBossHud ? 48 : 8;
       ctx.save();
       ctx.globalAlpha = alpha * 0.88;
       ctx.fillStyle = 'rgba(39, 62, 36, 0.90)';
@@ -3529,21 +3946,29 @@ window.GameEngine = (() => {
       organics: state.organicsCollected,
       compostCharge: state.compostCharge,
       checkpointReached: state.checkpointReached,
+      checkpointElapsed: state.checkpointData ? Number(state.checkpointData.elapsed.toFixed(2)) : null,
       seenObstacles: Array.from(state.seenObstacles),
       bannerTitle: state.bannerTitle,
-      truck: state.truck ? {
-        pileCount: state.truck.pileCount,
-        activeEvent: state.truck.activeEvent,
-        pendingEvent: state.truck.pendingEvent,
-        tiltDeg: Number(state.truck.tiltDeg.toFixed(1)),
+      topDown: state.topDown ? {
+        lane: state.topDown.lane,
+        truckX: Math.round(state.topDown.truckX || 0),
+        tiltDeg: Number((((state.topDown.tiltRad || 0) * 180) / Math.PI).toFixed(1)),
+        itemsCount: state.topDown.items ? state.topDown.items.length : 0,
+        obstaclesCount: state.topDown.obstacles ? state.topDown.obstacles.length : 0,
+        goldenSpawned: state.topDown.goldenSpawned || 0,
+        speed: Math.round(state.topDown.roadSpeed || 0),
       } : null,
       sorting: state.sorting ? {
         elapsed: Number(state.sorting.elapsed.toFixed(2)),
+        duration: state.sorting.duration,
         correct: state.sorting.correct,
         errors: state.sorting.errors,
         streak: state.sorting.streak,
+        bestStreak: state.sorting.bestStreak,
+        points: state.sorting.pointsGained,
         itemsCount: state.sorting.items.length,
         nextFraction: state.sorting.items[0] ? state.sorting.items[0].fraction : null,
+        nextItemX: state.sorting.items[0] ? Math.round(state.sorting.items[0].x) : null,
         done: state.sorting.done,
       } : null,
       hero: {
@@ -3574,6 +3999,8 @@ window.GameEngine = (() => {
         heroForceSteps: state.boss.heroForceSteps,
         bagShieldActive: state.boss.bagShieldTimer > 0,
         rainActive: state.boss.rainTelegraphTimer > 0,
+        critCooldown: Number((state.boss.critCooldown || 0).toFixed(2)),
+        critWindowOpen: (state.boss.critCooldown || 0) <= 0,
         animState: state.boss.animState,
         heldItem: state.boss.heldItem,
         heldKind: state.boss.heldKind,
@@ -3589,44 +4016,105 @@ window.GameEngine = (() => {
     if (!state) return null;
     if (cmd === 'finish_phase') {
       const cfg = window.GAME_CONFIG.phases[state.phaseIndex];
-      if (cfg && cfg.hasSortingStage) {
-        if (!state.sorting) state.sorting = { done: true, elapsed: 20, duration: 20, correct: 0, errors: 0, streak: 0, items: [] };
-        state.sorting.done = true;
-      }
-      state.mode = 'phase';
+      state.mode = cfg && cfg.isTopDownTruck ? 'truck' : 'phase';
       state.elapsed = Math.max(state.elapsed, state.duration - 0.02);
       return debugInspect();
     }
-    if (cmd === 'truck_event') {
-      state.truck.pendingEvent = 'curve_right';
-      state.truck.warningTimer = 0.25;
-      state.truck.pileCount = Math.max(state.truck.pileCount, 8);
+    if (cmd === 'finish_sorting') {
+      if (state.sorting) {
+        state.sorting.elapsed = state.sorting.duration;
+      }
       return debugInspect();
     }
-    if (cmd === 'boss_super_throw') {
+    if (cmd === 'checkpoint_death_test') {
+      // Simula cruzar o checkpoint na metade com birdSaveAvailable=true, depois perder todas as vidas
+      const cpTime = Number((state.duration * 0.50).toFixed(2));
+      state.elapsed = cpTime + 8.0;
+      state.phaseActiveTime = cpTime + 8.0;
+      state.checkpointReached = true;
+      state.checkpointData = {
+        elapsed: cpTime,
+        score: state.scoreAtPhaseStart + 240,
+        recyclablesCollected: state.recyclablesAtPhaseStart + 8,
+        organicsCollected: state.organicsAtPhaseStart + 3,
+        phaseScore: 240,
+        phaseRecyclables: 8,
+        phaseOrganics: 3,
+        phaseActiveTime: cpTime,
+        phaseItems: { ...state.phaseItems },
+        subZone: 1,
+        birdSaveAvailable: true,
+      };
+      state.score = state.scoreAtPhaseStart + 380;
+      state.phaseScore = 380;
+      state.lives = 1;
+      state.birdSaveAvailable = false; // gasto depois do checkpoint — precisa restaurar!
+      state.hero.invulnTimer = 0;
+      state.shieldActive = false;
+      state.starTimer = 0;
+      state.compostTimer = 0;
+      if (state.mode === 'truck' && state.topDown) {
+        const layout = window.Sprites.getTopDownRoadLayout(W, H);
+        state.topDown.invulnTimer = 0;
+        state.topDown.obstacles.push({
+          type: 'buraco',
+          lane: state.topDown.lane,
+          x: state.topDown.truckX,
+          y: layout.truckY,
+        });
+      } else {
+        state.hero.y = GROUND_Y - HERO_H;
+        state.hero.vy = 0;
+        state.entities.push({
+          kind: 'hazard',
+          type: 'rejeito',
+          x: state.hero.x + Math.round(HERO_W * 0.35),
+          y: GROUND_Y - ITEM_SIZE,
+          vx: -state.speed,
+          vy: 0,
+          size: ITEM_SIZE,
+          collected: false,
+          bobPhase: 0,
+        });
+      }
+      return debugInspect();
+    }
+    if (cmd === 'truck_rural_mid') {
+      if (state.mode === 'truck' && state.topDown) {
+        state.elapsed = state.duration * 0.72;
+        state.checkpointReached = true;
+      }
+      return debugInspect();
+    }
+    if (cmd === 'boss_crit_spam_test') {
+      // Primeiro crítico no ápice do pulo (critCooldown=0 -> isCrit=true, ativa cooldown de 5.5s)
       state.boss.act = 1;
-      state.boss.hpHalfPoints = 28;
+      state.boss.hpHalfPoints = 32;
       state.boss.bagShieldTimer = 0;
+      state.boss.critCooldown = 0;
+      state.boss.heroForceLevel = 1;
+      state.hero.y = GROUND_Y - HERO_H - 95;
+      state.hero.vy = 0;
       state.boss.heldItem = 'latinha';
       state.boss.heldKind = 'collectible';
-      state.boss.heroForceLevel = 3;
-      state.boss.heroForceSteps = 0;
-      state.hero.y = GROUND_Y - HERO_H;
-      state.hero.vy = 0;
-      state.boss.weakSpotOpen = false;
       triggerThrowBin();
-      const shot = state.thrownBins[state.thrownBins.length - 1];
+      const shot1 = state.thrownBins[state.thrownBins.length - 1];
+      const cdAfter1 = state.boss.critCooldown;
+      // Segundo lançamento imediato ainda no ar (spam!) -> isCrit DEVE ser false!
+      state.boss.heldItem = 'pet';
+      state.boss.heldKind = 'collectible';
+      triggerThrowBin();
+      const shot2 = state.thrownBins[state.thrownBins.length - 1];
       return {
-        shotSuper: shot ? shot.isSuper : false,
-        shotCrit: shot ? shot.isCrit : false,
-        itemKind: shot ? shot.itemKind : null,
-        hpBefore: 28,
+        shot1Crit: shot1 ? shot1.isCrit : null,
+        shot2Crit: shot2 ? shot2.isCrit : null,
+        critCooldownAfterShot1: Number(cdAfter1.toFixed(2)),
       };
     }
     if (cmd === 'boss_act2_shield') {
       state.boss.act = 2;
-      state.boss.hpHalfPoints = 18;
-      state.boss.bagShieldTimer = 2.0;
+      state.boss.hpHalfPoints = 20;
+      state.boss.bagShieldTimer = 2.4;
       state.boss.heldItem = 'latinha';
       state.boss.heldKind = 'collectible';
       state.boss.heroForceLevel = 1;
@@ -3635,7 +4123,7 @@ window.GameEngine = (() => {
     }
     if (cmd === 'boss_act3_rain') {
       state.boss.act = 3;
-      state.boss.hpHalfPoints = 8;
+      state.boss.hpHalfPoints = 10;
       state.boss.bagShieldTimer = 0;
       state.boss.rainCooldown = 0.01;
       return debugInspect();
@@ -3655,6 +4143,8 @@ window.GameEngine = (() => {
   return {
     init,
     startSession,
+    startBoss,
+    startDedicatedSortingStage,
     pause,
     resume,
     isPaused,
@@ -3671,12 +4161,13 @@ window.GameEngine = (() => {
     triggerDuckStart,
     triggerDuckEnd,
     triggerDuck,
+    triggerTruckLane,
     triggerThrowBin,
     triggerSortBin,
     debugInspect,
     _debugAction,
     _startBossForTest: startBoss,
     _loadPhaseForTest: loadPhase,
-    _startSortingForTest: startSortingStage,
+    _startSortingForTest: startDedicatedSortingStage,
   };
 })();

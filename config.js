@@ -77,9 +77,10 @@ window.GAME_CONFIG = {
   ],
 
   // =========================================================================
-  // NOVA ESTRUTURA — 4 FASES (50/45/45/55s) + CHEFÃO (100s) ≈ 5min30–6min
-  // Quiz: após F1 (Reciclável), após F2B (Orgânico), após F3 (Rejeito).
-  // Entre F2A e F2B: transição "CARREGANDO O CAMINHÃO!" (sem quiz).
+  // ESTRUTURA FINAL (~6 min):
+  // F1 Sede (50s) -> Quiz Reciclável -> F2A Rua (45s) -> Abertura Caminhão ->
+  // F2B Caminhão Top-Down (48s) -> Quiz Orgânico -> F3 Galpão (35s) ->
+  // Quiz Rejeito -> Pausa + Triagem na Esteira (60s) -> Super Chefão (100s)
   // =========================================================================
   phases: [
     {
@@ -91,12 +92,13 @@ window.GAME_CONFIG = {
       location: 'Av. dos Alpes · Goiânia',
       theme: 'Coleta interna e separação das 3 frações',
       durationSec: 50,
+      maxScore: 900,
       speed: 235,
       speedMultStart: 1.00,
-      speedMultEnd: 1.25,
-      speedMultPostCp: 1.08,
+      speedMultEnd: 1.24,
+      speedMultPostCp: 1.06,
       hazardIntervalStart: 3.4,
-      hazardIntervalEnd: 2.1,
+      hazardIntervalEnd: 2.25,
       bgType: 'sede',
       hasQuizAfter: true,
       quizFraction: 'reciclavel',
@@ -111,12 +113,13 @@ window.GAME_CONFIG = {
       location: 'Av. dos Alpes · Ponto de Coleta',
       theme: 'Logística quinzenal — 68 coletas e 6.770,3 kg recicláveis',
       durationSec: 45,
+      maxScore: 850,
       speed: 235,
-      speedMultStart: 1.10,
-      speedMultEnd: 1.38,
-      speedMultPostCp: 1.16,
-      hazardIntervalStart: 2.9,
-      hazardIntervalEnd: 1.85,
+      speedMultStart: 1.06,
+      speedMultEnd: 1.24,
+      speedMultPostCp: 1.08,
+      hazardIntervalStart: 3.1,
+      hazardIntervalEnd: 2.45,
       bgType: 'caminho',
       hasQuizAfter: false,
       loadingTruckAfter: true,
@@ -126,53 +129,59 @@ window.GAME_CONFIG = {
     {
       id: '2B',
       code: '2B',
-      name: 'Fase 2B: Transporte — Dentro do Caminhão',
+      name: 'Fase 2B: Caminhão da Coleta',
       shortName: 'Caminhão',
       narrativeTag: 'transporte',
       location: 'Av. dos Alpes → Cooperativa Beija-Flor',
-      theme: 'Organizar a carga no baú até a cooperativa',
-      durationSec: 45,
-      speed: 235,
-      speedMultStart: 1.06,
-      speedMultEnd: 1.32,
+      theme: 'Coleta top-down só de recicláveis até a cooperativa',
+      durationSec: 48,
+      maxScore: 1000,
+      speed: 250,
+      speedMultStart: 1.00,
+      speedMultEnd: 1.42,
       speedMultPostCp: 1.12,
-      hazardIntervalStart: 2.8,
-      hazardIntervalEnd: 1.80,
-      bgType: 'caminhao',
-      isTruckPhase: true,
+      hazardIntervalStart: 2.2,
+      hazardIntervalEnd: 1.35,
+      bgType: 'caminhao_topdown',
+      isTopDownTruck: true,
       hasQuizAfter: true,
       quizFraction: 'organico',
-      subZones: ['Saída da Sede (0 km)', 'Metade do Trajeto (4 km)', 'Chegada à Cooperativa (8 km)'],
+      subZones: ['Av. dos Alpes (Urbano)', 'Estrada Rural (4 km)', 'Chegada à Cooperativa (8 km)'],
     },
     {
       id: '3',
       code: '3',
-      name: 'Fase 3: Triagem — Galpão Beija-Flor',
+      name: 'Fase 3: Galpão Beija-Flor & Triagem',
       shortName: 'Cooperativa',
       narrativeTag: 'triagem',
       location: 'Cooperativa Beija-Flor',
-      theme: 'Recepção, triagem na esteira, prensa e renda',
-      durationSec: 55,
+      theme: 'Recepção no galpão + 60 segundos de Triagem na Esteira',
+      durationSec: 35,
+      maxScore: 750,
+      sortingDurationSec: 60,
+      sortingMaxScore: 1600,
       speed: 235,
-      speedMultStart: 1.18,
-      speedMultEnd: 1.48,
-      speedMultPostCp: 1.20,
-      hazardIntervalStart: 2.6,
-      hazardIntervalEnd: 1.75,
+      speedMultStart: 1.12,
+      speedMultEnd: 1.36,
+      speedMultPostCp: 1.14,
+      hazardIntervalStart: 2.7,
+      hazardIntervalEnd: 2.0,
       bgType: 'galpao',
       hasSortingStage: true,
       hasQuizAfter: true,
+      quizBeforeSorting: true,
       quizFraction: 'rejeito',
-      subZones: ['Recepção & Pesagem', 'Triagem na Esteira', 'Prensa & Expedição'],
+      subZones: ['Recepção & Pesagem', 'Esteira de Triagem', 'Prensa & Expedição'],
     },
   ],
 
   boss: {
     name: 'Super Chefão do Desperdício',
-    subtitle: '14 segmentos! Reciclável encolhe o dobro — desvie do escudo e da chuva de rejeito!',
+    subtitle: '16 segmentos! Acerte no brilho para crítico, desvie do escudo e da chuva de rejeito!',
     durationSec: 100,
-    segments: 14,
-    maxHalfPoints: 28, // 14 segmentos x 2 meios-pontos cada
+    segments: 16,
+    maxHalfPoints: 32, // 16 segmentos x 2 meios-pontos cada (12–16 arremessos bons)
+    maxScore: 1800,
   },
 
   // =========================================================================
@@ -358,10 +367,27 @@ window.GAME_CONFIG = {
     },
   ],
 
-  // Meta diária e teto anti-farm calibrados para 4 fases (50/45/45/55s) + Chefão 100s
-  dailyGoal: 1800,
-  maxPhaseScore: 1550,
-  maxStars: 12,
+  // Meta diária, tetos por etapa e faixas de estrelas (Triagem 60s = maior peso da partida!)
+  dailyGoal: 2500,
+  maxPhaseScore: 1000,
+  maxMatchScore: 7170, // 900 + 850 + 1000 + 750 + 1600 (triagem) + 270 (3 quizzes) + 1800 (chefão)
+  scoreBreakdown: [
+    { label: 'F1 Sede (50s)', cap: 900 },
+    { label: 'F2A Rua (45s)', cap: 850 },
+    { label: 'F2B Caminhão (48s)', cap: 1000 },
+    { label: 'F3 Galpão (35s)', cap: 750 },
+    { label: 'Triagem 60s', cap: 1600 },
+    { label: '3 Quizzes', cap: 270 },
+    { label: 'Super Chefão', cap: 1800 },
+  ],
+  starTiers: [
+    { stars: 1, minScore: 0, label: 'Iniciante' },
+    { stars: 2, minScore: 1200, label: 'Coletor' },
+    { stars: 3, minScore: 2500, label: 'Guardião' },
+    { stars: 4, minScore: 3800, label: 'Mestre' },
+    { stars: 5, minScore: 5200, label: 'Lenda Beija-Flor' },
+  ],
+  maxStars: 5,
 
   // =========================================================================
   // BACKEND SUPABASE (Ranking online compartilhado + Admin protegido no servidor)

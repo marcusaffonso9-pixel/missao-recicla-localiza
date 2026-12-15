@@ -108,6 +108,8 @@ window.Sprites = (() => {
   const propImages = {
     caminhao: loadImg('assets/props/caminhao.webp'),
     caminhao_pequeno: loadImg('assets/props/caminhao_pequeno.webp'),
+    caminhao_topdown: loadImg('assets/props/caminhao_topdown.webp'),
+    caminhao_chegada: loadImg('assets/props/caminhao_chegada.webp'),
     bloco_surpresa: loadImg('assets/props/bloco_surpresa.webp'),
     bloco_surpresa_usado: loadImg('assets/elements/bloco_usado.webp'),
   };
@@ -152,6 +154,8 @@ window.Sprites = (() => {
     f1_fachada: loadImg('assets/bg/f1_fachada.webp'),
     f1_estacao: loadImg('assets/bg/f1_estacao.webp'),
     f2_avenida: loadImg('assets/bg/f2_avenida.webp'),
+    f2b_urbano_topdown: loadImg('assets/bg/f2b_urbano_topdown.webp'),
+    f2b_rural_topdown: loadImg('assets/bg/f2b_rural_topdown.webp'),
     f3_triagem: loadImg('assets/bg/f3_triagem.webp'),
     f3_prensa: loadImg('assets/bg/f3_prensa.webp'),
     boss_patio: loadImg('assets/bg/boss_patio.webp'),
@@ -955,182 +959,266 @@ window.Sprites = (() => {
     ctx.restore();
   }
 
-  function drawTruckInteriorBackground(ctx, W, H, groundY, scrollX, animTime, phaseProgress, truckState) {
-    const {
-      pileCount = 0,
-      pileTarget = 16,
-      tiltDeg = 0,
-      brakeGlow = 0,
-      bumpJolt = 0,
-      compostCharge = 0,
-    } = truckState || {};
+  /**
+   * Geometria compartilhada das 3 faixas da Fase 2B (Caminhão Top-Down)
+   * As texturas 1024x1024 têm o asfalto centralizado em x = 0.356..0.644 (largura útil 0.288).
+   */
+  function getTopDownRoadLayout(W, H) {
+    const isPortrait = H > W * 1.08;
+    const srcSpan = isPortrait ? 0.54 : 0.78;
+    const srcX0 = (1 - srcSpan) / 2;
+    const tileH = Math.round(W / srcSpan); // 1:1 perfeito — ZERO deformação!
+
+    const roadLeftNorm = (0.356 - srcX0) / srcSpan;
+    const roadRightNorm = (0.644 - srcX0) / srcSpan;
+    const roadLeft = Math.round(W * roadLeftNorm);
+    const roadRight = Math.round(W * roadRightNorm);
+    const roadW = Math.max(150, roadRight - roadLeft);
+    const laneW = roadW / 3;
+    const lanes = [
+      Math.round(roadLeft + laneW * 0.5),
+      Math.round(roadLeft + laneW * 1.5),
+      Math.round(roadLeft + laneW * 2.5),
+    ];
+
+    const truckW = Math.min(Math.round(laneW * 0.88), isPortrait ? 66 : 74);
+    const truckH = Math.round(truckW * (529 / 256));
+    const truckY = Math.round(H - truckH * 0.56 - (isPortrait ? 24 : 18));
+
+    return {
+      isPortrait,
+      srcSpan,
+      srcX0,
+      tileH,
+      roadLeft,
+      roadRight,
+      roadW,
+      laneW,
+      lanes,
+      truckW,
+      truckH,
+      truckY,
+    };
+  }
+
+  function drawVerticalScrollingRoad(ctx, img, W, H, layout, scrollY, alpha = 1) {
+    if (!isReady(img) || alpha <= 0) return;
+    const sx = Math.round(img.naturalWidth * layout.srcX0);
+    const sw = Math.round(img.naturalWidth * layout.srcSpan);
+    const sh = img.naturalHeight;
+    const tileH = layout.tileH;
+    const offset = ((scrollY % tileH) + tileH) % tileH;
 
     ctx.save();
-    // Fundo externo (rua passando atrás da janela e porta entreaberta)
-    drawScrollingSquareBg(ctx, bgImages.f2_avenida, W, H, groundY + 12, scrollX * 0.72, 1, 0.82);
-
-    // Moldura do interior do baú do caminhão (corte lateral)
-    const wallTop = 26 + bumpJolt;
-    const rearDoorX = Math.round(W * 0.82);
-
-    // Parede interna metálica corrugada (esquerda até porta traseira)
-    const wallGrad = ctx.createLinearGradient(0, wallTop, 0, groundY);
-    wallGrad.addColorStop(0, '#334155');
-    wallGrad.addColorStop(0.55, '#475569');
-    wallGrad.addColorStop(1, '#334155');
-    ctx.fillStyle = wallGrad;
-    ctx.fillRect(0, wallTop, rearDoorX, groundY - wallTop);
-
-    // Frisos verticais da lataria do baú
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.34)';
-    ctx.lineWidth = 3;
-    for (let rx = 24; rx < rearDoorX; rx += 38) {
-      ctx.beginPath();
-      ctx.moveTo(rx, wallTop + 14);
-      ctx.lineTo(rx, groundY - 4);
-      ctx.stroke();
-    }
-
-    // Teto do baú com vigas + iluminação interna
-    ctx.fillStyle = '#1E293B';
-    ctx.fillRect(0, 0, W, wallTop + 12);
-    ctx.fillStyle = '#FA551D';
-    ctx.fillRect(0, wallTop + 10, rearDoorX, 5);
-
-    // Janela / Vigia panorâmica mostrando a rua passando + placa de trajeto e km!
-    const winW = Math.min(W * 0.44, 290);
-    const winH = Math.min(92, Math.max(66, Math.round(H * 0.14)));
-    const winX = Math.round(W * 0.25);
-    const winY = wallTop + 26;
-
-    ctx.save();
-    roundRect(ctx, winX, winY, winW, winH, 12);
-    ctx.clip();
-    drawScrollingSquareBg(ctx, bgImages.f2_avenida, W, H, winY + winH + 14, scrollX * 0.85, 1, 0.82);
-    // Beija-flor visível do lado de fora da janela acompanhando o trajeto!
-    const birdFrames = ['fly1', 'fly2', 'fly3', 'fly2'];
-    const bImg = birdImages[birdFrames[Math.floor(animTime * 14) % birdFrames.length]];
-    if (isReady(bImg)) {
-      const bx = winX + winW * 0.72 + Math.sin(animTime * 3) * 16;
-      const by = winY + winH * 0.46 + Math.sin(animTime * 7) * 7;
-      ctx.drawImage(bImg, bx - 22, by - 22, 44, 44);
+    ctx.globalAlpha = alpha;
+    // Rola para baixo (caminhão avançando para cima!)
+    for (let dy = offset - tileH; dy < H + tileH; dy += tileH) {
+      ctx.drawImage(img, sx, 0, sw, sh, 0, Math.floor(dy), W, tileH + 1);
     }
     ctx.restore();
+  }
 
-    ctx.strokeStyle = '#CBD5E1';
-    ctx.lineWidth = 4;
-    roundRect(ctx, winX, winY, winW, winH, 12);
-    ctx.stroke();
+  function drawTopDownObstacle(ctx, ob, animTime) {
+    const cx = ob.x;
+    const cy = ob.y;
+    const sz = ob.size || 48;
+    ctx.save();
+    if (ob.type === 'buraco') {
+      // Buraco no asfalto de altíssimo contraste (borda clara + interior escuro + faixa laranja alerta)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 2, cy + 4, sz * 0.54, sz * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-    // Placa de rota + km logo abaixo da janela vigia (nunca colide com o banner do topo!)
+      ctx.fillStyle = '#CBD5E1';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, sz * 0.50, sz * 0.33, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#111827';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, sz * 0.40, sz * 0.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Trincas e marcação laranja para leitura imediata no celular
+      ctx.strokeStyle = '#FA551D';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, sz * 0.53, sz * 0.36, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#FACC15';
+      ctx.font = '900 13px "Anton", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', cx, cy + 1);
+    } else {
+      // Saco de lixo / rejeito na pista com halo vermelho pulsante
+      const pulse = 1 + Math.sin(animTime * 9 + cy * 0.04) * 0.07;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 3, cy + sz * 0.28, sz * 0.42, sz * 0.18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, sz * 0.62 * pulse);
+      grad.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
+      grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, sz * 0.62 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      const img = hazardImages.rejeito;
+      if (isReady(img)) {
+        const ds = sz * 1.06;
+        ctx.drawImage(img, cx - ds / 2, cy - ds / 2, ds, ds);
+      } else {
+        ctx.fillStyle = '#1F2937';
+        ctx.beginPath();
+        ctx.arc(cx, cy, sz * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTopDownTruckStage(ctx, W, H, td, animTime, phaseProgress, bird, hasTopBanner = false) {
+    const layout = getTopDownRoadLayout(W, H);
+    ctx.save();
+
+    // 1. Pista vertical sem emenda: Urbano (Av. dos Alpes) -> transição suave 46%..54% -> Rural (Cooperativa)
+    const ruralAlpha = Math.max(0, Math.min(1, (phaseProgress - 0.46) / 0.08));
+    if (ruralAlpha < 1) {
+      drawVerticalScrollingRoad(ctx, bgImages.f2b_urbano_topdown, W, H, layout, td.scrollY, 1);
+    }
+    if (ruralAlpha > 0) {
+      drawVerticalScrollingRoad(ctx, bgImages.f2b_rural_topdown, W, H, layout, td.scrollY, ruralAlpha);
+    }
+
+    // Faixa sutil de guia das 3 faixas para leitura cristalina em velocidade alta
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 253, 232, 0.14)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 16]);
+    for (let i = 1; i <= 2; i++) {
+      const lx = layout.roadLeft + layout.laneW * i;
+      ctx.beginPath();
+      ctx.moveTo(lx, 0);
+      ctx.lineTo(lx, H);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 2. Pórtico de Checkpoint na metade do trajeto (4,0 km · Urbano → Rural)
+    if (td.checkpointBannerY !== null && td.checkpointBannerY > -60 && td.checkpointBannerY < H + 60) {
+      const cy = td.checkpointBannerY;
+      ctx.save();
+      ctx.fillStyle = 'rgba(200, 206, 74, 0.22)';
+      ctx.fillRect(layout.roadLeft, cy - 12, layout.roadW, 24);
+      ctx.fillStyle = '#273E24';
+      ctx.strokeStyle = '#C8CE4A';
+      ctx.lineWidth = 3;
+      roundRect(ctx, layout.roadLeft - 10, cy - 16, layout.roadW + 20, 32, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDE8';
+      ctx.font = '400 14px "Anton", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🚩 CHECKPOINT · 4,0 KM · ESTRADA RURAL', layout.roadLeft + layout.roadW / 2, cy + 1);
+      ctx.restore();
+    }
+
+    // 3. Obstáculos na pista (buracos e sacos de lixo)
+    for (const ob of td.obstacles) {
+      drawTopDownObstacle(ctx, ob, animTime);
+    }
+
+    // 4. Coletáveis (APENAS RECICLÁVEIS +20 e DOURADOS ESPECIAIS +100!)
+    for (const it of td.items) {
+      const sz = it.isGolden ? 54 : 46;
+      if (it.isGolden) {
+        // Brilho estrelado especial para materiais dourados (+100)
+        const pulse = 1 + Math.sin(animTime * 11 + it.y * 0.05) * 0.14;
+        ctx.save();
+        const grad = ctx.createRadialGradient(it.x, it.y, 4, it.x, it.y, sz * 0.85 * pulse);
+        grad.addColorStop(0, 'rgba(250, 204, 21, 0.72)');
+        grad.addColorStop(0.55, 'rgba(250, 204, 21, 0.25)');
+        grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(it.x, it.y, sz * 0.85 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      drawCollectible(ctx, it.type, it.x - sz / 2, it.y - sz / 2, sz, animTime);
+      if (it.isGolden) {
+        ctx.save();
+        ctx.fillStyle = '#FACC15';
+        ctx.strokeStyle = '#273E24';
+        ctx.lineWidth = 3;
+        ctx.font = '900 11px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeText('★ +100', it.x, it.y - sz * 0.56);
+        ctx.fillText('★ +100', it.x, it.y - sz * 0.56);
+        ctx.restore();
+      }
+    }
+
+    // 5. Caminhão Top-Down (sombra projetada via código + tilt leve ao trocar de faixa!)
+    const tx = td.truckX;
+    const ty = layout.truckY;
+    const tw = layout.truckW;
+    const th = layout.truckH;
+    const blinkHide = td.invulnTimer > 0 && Math.floor(animTime * 16) % 2 === 0;
+
+    if (!blinkHide) {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(td.tiltRad || 0);
+
+      // Sombra projetada realista no asfalto
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+      roundRect(ctx, -tw * 0.42 + 7, -th * 0.46 + 9, tw * 0.84, th * 0.92, 14);
+      ctx.fill();
+
+      const img = propImages.caminhao_topdown;
+      if (isReady(img)) {
+        ctx.drawImage(img, -tw / 2, -th / 2, tw, th);
+      } else {
+        ctx.fillStyle = PALETTE.orange;
+        roundRect(ctx, -tw * 0.42, -th * 0.48, tw * 0.84, th * 0.96, 12);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 6. Beija-flor voando ao lado do caminhão (aponta item dourado e avisa obstáculo!)
+    if (bird) {
+      drawBeijaFlor(ctx, bird, animTime);
+    }
+
+    // 7. Placa discreta de quilometragem no topo direito (sem sobrepor nada!)
     const km = (phaseProgress * 8.0).toFixed(1).replace('.', ',');
-    const kmText = `🛣️ Av. dos Alpes → Beija-Flor · ${km} / 8,0 km`;
-    const kmBadgeY = winY + winH + 4;
-    ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
-    const kmPillW = Math.min(rearDoorX - 16, Math.max(winW - 8, ctx.measureText(kmText).width + 20));
-    const kmPillX = Math.max(8, Math.min(rearDoorX - kmPillW - 8, winX + winW / 2 - kmPillW / 2));
-    ctx.fillStyle = 'rgba(39, 62, 36, 0.94)';
+    const kmLabel = phaseProgress >= 0.5 ? `🌾 Rural · ${km}/8 km` : `🏙️ Urbano · ${km}/8 km`;
+    ctx.save();
+    ctx.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
+    const kw = ctx.measureText(kmLabel).width + 18;
+    const kx = W - kw - 10;
+    const ky = hasTopBanner ? 66 : 10;
+    ctx.fillStyle = 'rgba(39, 62, 36, 0.92)';
     ctx.strokeStyle = PALETTE.lime;
     ctx.lineWidth = 2;
-    roundRect(ctx, kmPillX, kmBadgeY, kmPillW, 22, 999);
+    roundRect(ctx, kx, ky, kw, 24, 999);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = PALETTE.cream;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(kmText, kmPillX + kmPillW / 2, kmBadgeY + 11);
-
-    // Balde de compostagem preso na parede interna esquerda
-    const bktX = 14;
-    const bktY = winY + 12;
-    ctx.fillStyle = 'rgba(20, 83, 45, 0.88)';
-    ctx.strokeStyle = '#86EFAC';
-    ctx.lineWidth = 2;
-    roundRect(ctx, bktX, bktY, 64, 68, 10);
-    ctx.fill();
-    ctx.stroke();
-    if (isReady(elementImages.compost_bucket)) {
-      ctx.drawImage(elementImages.compost_bucket, bktX + 12, bktY + 6, 40, 40);
-    }
-    ctx.fillStyle = '#86EFAC';
-    ctx.font = '800 9.5px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`🌱 ${compostCharge}/3`, bktX + 32, bktY + 56);
-
-    // Pilha de carga organizada crescendo na parede do baú conforme o jogador coleta recicláveis!
-    const fillRatio = Math.min(1, pileCount / Math.max(1, pileTarget));
-    const maxCols = 3;
-    const stackBoxes = Math.min(12, Math.floor(fillRatio * 12));
-    const boxW = 28;
-    const boxH = 22;
-    const stackBaseX = 12;
-    for (let i = 0; i < stackBoxes; i++) {
-      const col = i % maxCols;
-      const row = Math.floor(i / maxCols);
-      const bx = stackBaseX + col * (boxW + 3);
-      const by = groundY - 6 - (row + 1) * (boxH + 2);
-      ctx.fillStyle = row % 2 === 0 ? '#D97706' : '#0284C7';
-      ctx.strokeStyle = '#FFFDE8';
-      ctx.lineWidth = 1.8;
-      roundRect(ctx, bx, by, boxW, boxH, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,253,232,0.85)';
-      ctx.font = '800 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('♻', bx + boxW / 2, by + boxH / 2 + 1);
-    }
-
-    // Medidor visual "CARGA NO BAÚ"
-    const mW = 104;
-    const mX = 10;
-    const mY = groundY - 122;
-    ctx.fillStyle = 'rgba(24, 34, 22, 0.9)';
-    roundRect(ctx, mX, mY, mW, 24, 8);
-    ctx.fill();
-    ctx.fillStyle = fillRatio >= 1 ? '#22C55E' : '#FACC15';
-    roundRect(ctx, mX + 4, mY + 14, (mW - 8) * fillRatio, 6, 4);
-    ctx.fill();
-    ctx.fillStyle = '#FFFDE8';
-    ctx.font = '800 9px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`📦 BAÚ: ${Math.round(fillRatio * 100)}%`, mX + 6, mY + 8);
-
-    // Porta traseira entreaberta à direita (abre totalmente na chegada à Cooperativa!)
-    const doorOpenExtra = phaseProgress >= 0.92 ? (phaseProgress - 0.92) / 0.08 * 48 : 0;
-    ctx.fillStyle = '#EA580C';
-    ctx.fillRect(rearDoorX - 4, wallTop + 8, 12, groundY - wallTop - 8);
-    if (doorOpenExtra < 36) {
-      ctx.fillStyle = 'rgba(234, 88, 12, 0.55)';
-      ctx.fillRect(rearDoorX + 8, wallTop + 10, Math.max(0, 18 - doorOpenExtra * 0.5), groundY - wallTop - 10);
-    }
-
-    // Luz vermelha de FREIO piscando quando ocorre evento de freada!
-    if (brakeGlow > 0) {
-      ctx.fillStyle = `rgba(220, 38, 38, ${Math.min(0.32, brakeGlow * 0.35)})`;
-      ctx.fillRect(0, wallTop, W, groundY - wallTop);
-    }
-
-    // Piso do baú (ripa de aço/madeira com leve inclinação visual em curva!)
-    ctx.save();
-    if (Math.abs(tiltDeg) > 0.1) {
-      ctx.translate(W / 2, groundY);
-      ctx.rotate((tiltDeg * Math.PI) / 180);
-      ctx.translate(-W / 2, -groundY);
-    }
-    const deckGrad = ctx.createLinearGradient(0, groundY, 0, H);
-    deckGrad.addColorStop(0, '#52525B');
-    deckGrad.addColorStop(1, '#27272A');
-    ctx.fillStyle = deckGrad;
-    ctx.fillRect(-40, groundY, W + 80, H - groundY + 40);
-    ctx.fillStyle = '#FA551D';
-    ctx.fillRect(-40, groundY - 2, W + 80, 5);
-    ctx.fillStyle = '#FACC15';
-    const boltStep = 64;
-    const boltOff = ((scrollX * 0.45) % boltStep + boltStep) % boltStep;
-    for (let x = -boltOff; x < W + boltStep; x += boltStep) {
-      ctx.fillRect(Math.floor(x), groundY + 14, 26, 4);
-    }
+    ctx.fillText(kmLabel, kx + kw / 2, ky + 12);
     ctx.restore();
 
     ctx.restore();
@@ -1505,10 +1593,19 @@ window.Sprites = (() => {
       }
     }
 
-    // Itens recém-separados voando para a baia escolhida!
+    // Itens recém-separados voando para a baia escolhida (verde acerto ou vermelho erro sem punição dura!)
     for (const fl of sorting.flying) {
       const fx = fl.sx + (fl.tx - fl.sx) * fl.t;
       const fy = fl.sy + (fl.ty - fl.sy) * fl.t - Math.sin(fl.t * Math.PI) * 55;
+      if (fl.wrong) {
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.35)';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       if (fl.fraction === 'reciclavel') {
         drawCollectible(ctx, fl.type, fx - 24, fy - 24, 48, animTime);
       } else if (fl.fraction === 'organico') {
@@ -1518,25 +1615,58 @@ window.Sprites = (() => {
       }
     }
 
-    // Cabeçalho compacto da Triagem
-    const hudW = Math.min(W - 20, 390);
+    // HUD completo dos 60s da Triagem: relógio grande, acertos, sequência/multiplicador e barra de meta!
+    const timeLeft = Math.max(0, Math.ceil((sorting.duration || 60) - (sorting.elapsed || 0)));
+    const mult = sorting.streak >= 10 ? 3 : sorting.streak >= 5 ? 2 : 1;
+    const hudW = Math.min(W - 18, 430);
     const hx = (W - hudW) / 2;
-    ctx.fillStyle = 'rgba(39, 62, 36, 0.92)';
-    ctx.strokeStyle = PALETTE.lime;
+    const hudH = 66;
+    ctx.fillStyle = 'rgba(39, 62, 36, 0.94)';
+    ctx.strokeStyle = timeLeft <= 10 ? '#EF4444' : PALETTE.lime;
     ctx.lineWidth = 2.5;
-    roundRect(ctx, hx, 10, hudW, 44, 14);
+    roundRect(ctx, hx, 8, hudW, hudH, 14);
     ctx.fill();
     ctx.stroke();
+
+    // Relógio grande à esquerda
+    const clkW = 72;
+    ctx.fillStyle = timeLeft <= 10 ? '#DC2626' : timeLeft <= 20 ? '#EA580C' : '#16A34A';
+    roundRect(ctx, hx + 8, 16, clkW, 48, 10);
+    ctx.fill();
     ctx.fillStyle = '#FFFDE8';
-    ctx.font = '400 18px "Anton", sans-serif';
+    ctx.font = '400 26px "Anton", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('⚙️ TRIAGEM NA ESTEIRA · COOPERATIVA BEIJA-FLOR', W / 2, 27);
-    ctx.fillStyle = PALETTE.lime;
-    ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
-    const perfTxt = sorting.errors === 0 && sorting.correct >= 12
-      ? '🏆 TRIAGEM PERFEITA!'
-      : `Acertos: ${sorting.correct} · Sequência: ${sorting.streak} · Meta Perfeita: 12+ sem erro`;
-    ctx.fillText(perfTxt, W / 2, 44);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${timeLeft}s`, hx + 8 + clkW / 2, 41);
+
+    // Métricas + multiplicador à direita do relógio
+    const infoX = hx + clkW + 18;
+    const infoW = hudW - clkW - 28;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFDE8';
+    ctx.font = '400 15px "Anton", sans-serif';
+    const multTxt = mult >= 3 ? ' · 💥 3× (+90)' : mult === 2 ? ' · 🔥 2× (+60)' : ' · +30';
+    ctx.fillText(`TRIAGEM · ✅ ${sorting.correct} · SEQ ${sorting.streak}${multTxt}`, infoX, 24);
+
+    // Barra de meta "TRIAGEM PERFEITA" (25+ acertos, ≤2 erros = +200 pts!)
+    const goalPct = Math.min(1, sorting.correct / 25);
+    const perfectAlive = sorting.errors <= 2;
+    ctx.fillStyle = 'rgba(255, 253, 232, 0.16)';
+    roundRect(ctx, infoX, 37, infoW, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = !perfectAlive ? '#94A3B8' : goalPct >= 1 ? '#FACC15' : '#22C55E';
+    roundRect(ctx, infoX, 37, Math.max(4, infoW * goalPct), 12, 6);
+    ctx.fill();
+
+    ctx.fillStyle = !perfectAlive ? '#CBD5E1' : goalPct >= 1 ? '#FACC15' : PALETTE.lime;
+    ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+    const goalTxt = goalPct >= 1 && perfectAlive
+      ? '🏆 TRIAGEM PERFEITA GARANTIDA! (+200 PTS)'
+      : perfectAlive
+      ? `Meta Perfeita: ${sorting.correct}/25 acertos · erros ${sorting.errors}/2 (+200 pts)`
+      : `Acertos: ${sorting.correct} · continue faturando +${30 * mult} pts!`;
+    ctx.fillText(goalTxt, infoX, 61);
+    ctx.textBaseline = 'alphabetic';
 
     // Mascote Beija-flor incentivando acima da esteira
     drawBeijaFlor(ctx, bird, animTime);
@@ -1544,12 +1674,7 @@ window.Sprites = (() => {
     ctx.restore();
   }
 
-  function drawBackground(ctx, bgType, W, H, groundY, scrollX, animTime, subZone = 0, phaseProgress = 0, speedMult = 1, extraState = null) {
-    if (bgType === 'caminhao') {
-      drawTruckInteriorBackground(ctx, W, H, groundY, scrollX, animTime, phaseProgress, extraState);
-      return;
-    }
-
+  function drawBackground(ctx, bgType, W, H, groundY, scrollX, animTime, subZone = 0, phaseProgress = 0, speedMult = 1) {
     ctx.save();
 
     if (bgType === 'boss') {
@@ -1637,19 +1762,19 @@ window.Sprites = (() => {
   }
 
   /**
-   * HUD do Cabo de Guerra no topo da arena do Chefão (Herói × Montanha)
+   * HUD legível do Cabo de Guerra no topo da arena do Chefão (Força do Herói × Tamanho da Montanha)
    */
   function drawTugOfWarHud(ctx, W, heroForceLevel, heroForceSteps, bossScale, animTime) {
-    const barW = Math.min(W - 24, 340);
-    const barH = 26;
+    const barW = Math.min(W - 18, 376);
+    const barH = 38;
     const bx = Math.round((W - barW) / 2);
-    const by = 8;
+    const by = 6;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(24, 34, 22, 0.88)';
-    ctx.strokeStyle = PALETTE.lime;
+    ctx.fillStyle = 'rgba(24, 34, 22, 0.92)';
+    ctx.strokeStyle = heroForceLevel >= 3 ? '#FACC15' : PALETTE.lime;
     ctx.lineWidth = 2;
-    roundRect(ctx, bx, by, barW, barH, 999);
+    roundRect(ctx, bx, by, barW, barH, 12);
     ctx.fill();
     ctx.stroke();
 
@@ -1657,10 +1782,10 @@ window.Sprites = (() => {
     const bossPower = Math.max(0, Math.min(1, (bossScale - 0.55) / 0.75));
     const tugRatio = Math.max(0.12, Math.min(0.88, 0.5 + (heroPower - bossPower) * 0.42));
 
-    const innerX = bx + 42;
-    const innerW = barW - 84;
-    const innerY = by + 6;
-    const innerH = barH - 12;
+    const innerX = bx + 68;
+    const innerW = barW - 136;
+    const innerY = by + 7;
+    const innerH = 12;
 
     ctx.fillStyle = heroForceLevel >= 3 ? '#FACC15' : '#22C55E';
     roundRect(ctx, innerX, innerY, innerW * tugRatio, innerH, 999);
@@ -1675,19 +1800,27 @@ window.Sprites = (() => {
     ctx.strokeStyle = PALETTE.greenDark;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(mx, by + barH / 2, 7, 0, Math.PI * 2);
+    ctx.arc(mx, innerY + innerH / 2, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = heroForceLevel >= 3 ? '#FACC15' : '#C8CE4A';
-    ctx.fillText(`⚡${heroForceLevel}/3`, bx + 7, by + barH / 2 + 0.5);
+    ctx.fillText(`⚡FORÇA ${heroForceLevel}/3`, bx + 7, innerY + innerH / 2);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = bossScale >= 1.15 ? '#FCA5A5' : '#FFFDE8';
-    ctx.fillText(`👹${Math.round(bossScale * 100)}%`, bx + barW - 7, by + barH / 2 + 0.5);
+    ctx.fillText(`👹${Math.round(bossScale * 100)}%`, bx + barW - 7, innerY + innerH / 2);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = heroForceLevel >= 3 ? '#FACC15' : 'rgba(255, 253, 232, 0.86)';
+    ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif';
+    const subMsg = heroForceLevel >= 3
+      ? '⚡ FORÇA MÁXIMA! Próximo lançamento = SUPER (+1 HP extra!)'
+      : 'Acerte para encolher a Montanha · Apanhar faz ela crescer!';
+    ctx.fillText(subMsg, bx + barW / 2, by + 30);
 
     ctx.restore();
   }
@@ -1854,39 +1987,40 @@ window.Sprites = (() => {
       ctx.restore();
     }
 
-    if (act === 3 && weakSpotOpen && !bagShieldActive) {
+    const critWindowOpen = bossState && bossState.critWindowOpen;
+    if ((weakSpotOpen || critWindowOpen) && !bagShieldActive) {
       const wx = centerX + shakeX;
-      const wy = drawY + drawH * 0.14;
-      const pulse = 1 + Math.sin(animTime * 16) * 0.16;
+      const wy = drawY + drawH * (act === 3 && weakSpotOpen ? 0.14 : 0.28);
+      const pulse = 1 + Math.sin(animTime * 15) * 0.14;
       ctx.save();
       ctx.translate(wx, wy);
       ctx.scale(pulse, pulse);
-      const grad = ctx.createRadialGradient(0, 0, 3, 0, 0, 32);
-      grad.addColorStop(0, 'rgba(250, 204, 21, 0.95)');
-      grad.addColorStop(0.55, 'rgba(250, 85, 29, 0.65)');
+      const grad = ctx.createRadialGradient(0, 0, 3, 0, 0, 30);
+      grad.addColorStop(0, 'rgba(250, 204, 21, 0.92)');
+      grad.addColorStop(0.55, 'rgba(250, 85, 29, 0.55)');
       grad.addColorStop(1, 'rgba(250, 85, 29, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.arc(0, 0, 30, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#FFFDE8';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = '#FFFDE8';
-      ctx.font = '900 12px "Anton", sans-serif';
+      ctx.font = '900 11px "Anton", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('CRÍTICO!', 0, -21);
+      ctx.fillText('✨ CRÍTICO!', 0, -19);
       ctx.restore();
     }
 
-    // Barra de HP em 14 segmentos visíveis (28 meios-pontos)
-    const barW = Math.min(canvasW - 24, Math.max(w + 36, 206));
+    // Barra de HP em 16 segmentos visíveis (32 meios-pontos)
+    const barW = Math.min(canvasW - 24, Math.max(w + 40, 224));
     const barH = 12;
     const barX = Math.max(10, Math.min(canvasW - barW - 10, centerX - barW / 2));
-    const barY = Math.max(42, drawY - 22);
-    const segGap = 2;
+    const barY = Math.max(52, drawY - 22);
+    const segGap = 1.6;
     const segW = (barW - segGap * (segments - 1)) / segments;
 
     ctx.fillStyle = 'rgba(28, 38, 26, 0.92)';
@@ -1933,6 +2067,7 @@ window.Sprites = (() => {
     preloadAll,
     warmBossAssets,
     getHeroAvatar,
+    getTopDownRoadLayout,
     drawHero,
     drawBeijaFlor,
     drawCollectible,
@@ -1944,6 +2079,7 @@ window.Sprites = (() => {
     drawCheckpoint,
     drawVfxSprite,
     drawBackground,
+    drawTopDownTruckStage,
     drawSortingStage,
     drawTugOfWarHud,
     drawBoss,

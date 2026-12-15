@@ -176,7 +176,7 @@ window.ShareCard = (() => {
     ctx.fillText(`${score} PTS`, cx, 1114);
 
     // Caixinhas de métricas (se posição desconhecida, exibe só Estrelas e Coletados!)
-    const maxStars = (window.GAME_CONFIG && window.GAME_CONFIG.maxStars) || 12;
+    const maxStars = (window.GAME_CONFIG && window.GAME_CONFIG.maxStars) || 5;
     const recCount = recyclables || items || 0;
     const boxes = hasValidRank
       ? [
@@ -228,7 +228,7 @@ window.ShareCard = (() => {
       badgeY += 68;
     }
 
-    const goal = (window.GAME_CONFIG && window.GAME_CONFIG.dailyGoal) || 1800;
+    const goal = (window.GAME_CONFIG && window.GAME_CONFIG.dailyGoal) || 2500;
     if (score >= goal || bossDefeated) {
       ctx.fillStyle = '#16A34A';
       roundRect(ctx, cx - 350, badgeY, 700, 56, 28);
@@ -236,9 +236,9 @@ window.ShareCard = (() => {
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
       const badgeTxt = bossDefeated && score >= goal
-        ? `CHEFÃO CAPTURADO + META ${goal}+ PTS!`
+        ? `CHEFÃO CAPTURADO + META ${goal.toLocaleString('pt-BR')}+ PTS!`
         : score >= goal
-        ? `META DO DIA BATIDA (${goal}+ PTS)!`
+        ? `META DO DIA BATIDA (${goal.toLocaleString('pt-BR')}+ PTS)!`
         : 'SUPER CHEFÃO CAPTURADO NO CONTÊINER!';
       ctx.fillText(badgeTxt, cx, badgeY + 29);
     }
@@ -271,9 +271,9 @@ window.ShareCard = (() => {
     ctx.fillText('missao-recicla-localiza', 376, 1752);
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255, 253, 232, 0.9)';
-    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Localiza Recicla: 68 coletas · 7.840,3 kg desviados (6.770,3 kg recicláveis) · Beija-Flor', cx, 1852);
+    ctx.fillStyle = 'rgba(255, 253, 232, 0.92)';
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('68 coletas em 3 anos · 6.770,3 kg recicláveis + 1.070 kg pneus = 7.840,3 kg desviados · Beija-Flor', cx, 1852);
 
     const dataUrl = canvas.toDataURL('image/png');
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));

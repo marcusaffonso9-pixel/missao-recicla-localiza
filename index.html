@@ -153,13 +153,13 @@
       </div>
 
       <div class="keyboard-hint" style="margin-top:8px;">
-        ⌨️ <strong>No computador:</strong> <strong>Espaço / ↑</strong> (2× = Super Pulo) · <strong>↓</strong> abaixar · <strong>Enter / F</strong> lançar · <strong>1 / 2 / 3</strong> triagem.
+        ⌨️ <strong>No computador:</strong> <strong>Espaço / ↑</strong> (2× = Super Pulo) · <strong>↓</strong> abaixar · <strong>← / →</strong> caminhão · <strong>Enter / F</strong> lançar · <strong>1 / 2 / 3</strong> triagem.
       </div>
 
       <button id="btn-start-game" class="btn btn-primary" style="margin-top:12px;">VER MAPA E COMEÇAR! 🚀</button>
     </section>
 
-    <!-- 4B. MAPA DE PROGRESSO COM 5 NÓS DA TRAJETÓRIA DO RESÍDUO (SEM ROLAGEM MESMO EM 600px!) -->
+    <!-- 4B. MAPA DE PROGRESSO + RESULTADO DA FASE INTEGRADOS (1–2 CLIQUES · SEM ROLAGEM EM 600px!) -->
     <section id="screen-map" class="screen map-screen">
       <div class="map-top-bar">
         <span class="pill green" id="map-pill">ETAPA 1 DE 5</span>
@@ -168,6 +168,16 @@
       </div>
       <h2 id="map-title" class="map-title">PRÓXIMA: COLETA INTERNA — A SEDE</h2>
       <p id="map-sub" class="map-sub">Siga a trajetória do resíduo: coleta interna → rua → caminhão → triagem → destino certo!</p>
+
+      <!-- Faixa compacta de resumo da fase recém-concluída (mostrada após vencer cada fase) -->
+      <div id="map-phase-summary" class="map-phase-summary" style="display:none;">
+        <img id="mps-thumb" class="mps-thumb" src="assets/heroes/ze_coleta_celebrate.webp" alt="Resumo da fase" />
+        <div class="mps-info">
+          <div id="mps-headline" class="mps-headline">🎉 FASE CONCLUÍDA!</div>
+          <div id="mps-metrics" class="mps-metrics">⭐⭐⭐ · +0 pts · ♻️ 0 · 🍌 0</div>
+          <div id="mps-note" class="mps-note"></div>
+        </div>
+      </div>
 
       <div id="map-board" class="map-board" title="Mapa da trajetória do resíduo">
         <img src="assets/bg/mapa_progresso.webp" alt="Mapa isométrico da rota da reciclagem" />
@@ -213,7 +223,10 @@
         </div>
       </div>
 
-      <button id="btn-map-go" class="btn btn-primary map-go-btn">INICIAR ETAPA 1 →</button>
+      <div class="map-actions-row">
+        <button id="btn-map-replay" class="btn btn-secondary map-replay-btn" style="display:none;">🔄 REPETIR FASE</button>
+        <button id="btn-map-go" class="btn btn-primary map-go-btn">INICIAR ETAPA 1 →</button>
+      </div>
     </section>
 
     <!-- 5. TELA DO JOGO (RESPONSIVA SEM ROLAGEM EM NOTEBOOK 600px E CELULAR RETRATO/PAISAGEM!) -->
@@ -264,7 +277,19 @@
         </button>
       </div>
 
-      <!-- Controles de TRIAGEM NA ESTEIRA (Fase 3 central: 3 baias grandes tocáveis!) -->
+      <!-- Controles do CAMINHÃO TOP-DOWN (Fase 2B: APENAS ESQUERDA / DIREITA!) -->
+      <div id="truck-controls" class="touch-controls truck-controls" style="display:none;">
+        <button id="btn-truck-left" class="touch-btn truck-dir-btn">
+          <span class="touch-main">⬅ ESQUERDA</span>
+          <span class="touch-sub">TROCAR DE FAIXA</span>
+        </button>
+        <button id="btn-truck-right" class="touch-btn truck-dir-btn jump">
+          <span class="touch-main">DIREITA ➡</span>
+          <span class="touch-sub">TROCAR DE FAIXA</span>
+        </button>
+      </div>
+
+      <!-- Controles de TRIAGEM NA ESTEIRA (60s: 3 baias grandes tocáveis!) -->
       <div id="sort-controls" class="touch-controls sort-controls" style="display:none;">
         <button id="btn-sort-reciclavel" class="touch-btn sort-btn sort-rec">
           <span class="touch-main">♻️ RECICLÁVEL</span>
@@ -281,7 +306,7 @@
       </div>
     </section>
 
-    <!-- 6. RESULTADO DA SESSÃO (PÓDIO + FRAÇÕES SEPARADAS + CARD STORY + ZERO AVISO TÉCNICO!) -->
+    <!-- 6. RESULTADO DA SESSÃO (PÓDIO + FRAÇÕES SEPARADAS + TETO/ESTRELAS + CARD STORY + ZERO AVISO TÉCNICO!) -->
     <section id="screen-result" class="screen">
       <div class="podium-hero-banner">
         <img class="podium-bg-img" src="assets/bg/podio.webp" alt="Pódio da vitória" />
@@ -319,9 +344,12 @@
         </div>
       </div>
 
-      <div id="res-coleta" class="coleta-badge">Você fez a coleta nº 1 de 68!</div>
+      <!-- Explicação transparente do teto de pontos e das faixas de estrelas -->
+      <div id="res-score-explainer" class="score-explainer-box"></div>
+
+      <div id="res-coleta" class="coleta-badge">Programa Localiza Recicla: 68 coletas em 3 anos!</div>
       <div class="impact-official-strip">
-        ♻️ <strong>6.770,3 kg recicláveis</strong> + 1.070 kg pneus = <strong>7.840,3 kg desviados</strong> · <strong>12,93 t CO₂e</strong> · <strong>41.021 kWh</strong> · <strong>R$ 1.354,06</strong> à Beija-Flor
+        ♻️ <strong>6.770,3 kg recicláveis</strong> + <strong>1.070 kg pneus</strong> = <strong>7.840,3 kg desviados</strong> · <strong>12,93 t CO₂e</strong> · <strong>41.021 kWh</strong> · <strong>R$ 1.354,06</strong> à Beija-Flor
       </div>
 
       <div class="fact-card">
@@ -549,40 +577,102 @@
       <div id="quiz-timer-bar-wrap" class="quiz-timer-bar-wrap">
         <div id="quiz-timer-bar" class="quiz-timer-bar"></div>
       </div>
-      <p class="quiz-speed-hint">⚡ Responder mais rápido vale mais pontos! (+50 acerto + até +30 rapidez)</p>
+      <p class="quiz-speed-hint">⚡ Responder mais rápido vale mais pontos! (+50 acerto + até +40 rapidez)</p>
       <h2 id="quiz-title">ATITUDE AMBIENTAL</h2>
       <p id="quiz-question" class="quiz-question"></p>
       <div id="quiz-options" class="quiz-options"></div>
       <div id="quiz-feedback" class="quiz-feedback"></div>
       <div style="margin-top:14px;">
-        <button id="btn-quiz-next" class="btn btn-primary" style="display:none;">VER RESULTADO DA FASE →</button>
+        <button id="btn-quiz-next" class="btn btn-primary" style="display:none;">CONTINUAR →</button>
       </div>
     </div>
   </div>
 
-  <!-- TRANSIÇÃO CURTA ENTRE FASE 2A E 2B: CARREGANDO O CAMINHÃO! (SEM QUIZ) -->
+  <!-- ABERTURA DA FASE DO CAMINHÃO TOP-DOWN: "HORA DA COLETA!" (COLETOES ACENANDO!) -->
   <div id="overlay-truck-loading" class="overlay">
     <div class="quiz-card" style="max-width:460px;text-align:center;border-color:var(--lime);">
-      <span class="pill">🚛 TRANSPORTE · COLETA EXTERNA → CAMINHÃO</span>
-      <h2 style="margin-top:8px;">CARREGANDO O CAMINHÃO!</h2>
+      <span class="pill">🚛 FASE 2B · TRANSPORTE TOP-DOWN</span>
+      <h2 style="margin-top:8px;">HORA DA COLETA!</h2>
       <p style="font-size:0.86rem;color:#41543E;margin:4px 0 8px;font-weight:700;">
-        Os materiais coletados na Sede e na Rua estão entrando no baú rumo à Cooperativa Beija-Flor!
+        Use <strong>⬅ ESQUERDA</strong> e <strong>DIREITA ➡</strong> para coletar <strong>SÓ RECICLÁVEIS</strong> (+20) e <strong>DOURADOS</strong> (+100) até a Cooperativa Beija-Flor! Desvie de buracos e sacos!
       </p>
 
-      <div class="truck-load-stage">
-        <img id="tl-hero-img" class="truck-load-hero" src="assets/heroes/ze_coleta_throw.webp" alt="Herói carregando o caminhão" />
-        <img class="truck-load-bag" src="assets/items/latinha.webp" alt="Reciclável indo para o baú" />
-        <img class="truck-load-bag bag-2" src="assets/organics/banana.webp" alt="Orgânico indo para o balde" />
-        <img class="truck-load-truck" src="assets/props/caminhao.webp" alt="Caminhão de coleta" />
+      <div class="truck-arrival-stage">
+        <img class="truck-arrival-img" src="assets/props/caminhao_chegada.webp" alt="Caminhão de coleta com coletores acenando" />
       </div>
 
       <div class="truck-load-counts">
-        <span id="tl-rec-count" class="truck-load-pill">♻️ 0 recicláveis no baú</span>
+        <span id="tl-rec-count" class="truck-load-pill">♻️ 0 recicláveis até agora</span>
         <span id="tl-org-count" class="truck-load-pill">🍌 0 orgânicos</span>
       </div>
 
       <button id="btn-truck-loading-go" class="btn btn-primary" style="margin-top:12px;">
-        SUBIR NO CAMINHÃO (FASE 2B) →
+        DIRIGIR O CAMINHÃO 🚛 →
+      </button>
+    </div>
+  </div>
+
+  <!-- PAUSA COM ALERTA ANTES DOS 60 SEGUNDOS DE TRIAGEM NA ESTEIRA! -->
+  <div id="overlay-sorting-intro" class="overlay">
+    <div class="quiz-card sorting-intro-card" style="max-width:480px;text-align:center;border-color:var(--lime);">
+      <span class="pill green">⚙️ ETAPA ESPECIAL · 60 SEGUNDOS</span>
+      <div class="si-cast-row">
+        <img id="si-hero-img" class="si-hero-img" src="assets/heroes/ze_coleta_celebrate.webp" alt="Herói na cooperativa" />
+        <div class="si-bubble">
+          <strong>"Está na hora de triar os materiais que coletamos!"</strong>
+        </div>
+        <img class="si-bird-img" src="assets/bird/beijaflor_fly1.webp" alt="Beija-flor guia" />
+      </div>
+
+      <div class="si-legend">
+        <span>♻️ <strong>Reciclável</strong> (dourado)</span>
+        <span>🍌 <strong>Compostagem</strong> (verde)</span>
+        <span>🗑️ <strong>Rejeito</strong> (vermelho)</span>
+      </div>
+
+      <div class="si-goal-pill">
+        🎯 <strong>Separe o máximo em 60 segundos!</strong><br />
+        <span>+30 por acerto · 5 seguidos = 2× · 10 seguidos = 3× · 25+ acertos (≤2 erros) = +200 pts!</span>
+      </div>
+
+      <div id="si-countdown" class="si-countdown" style="display:none;">3</div>
+
+      <button id="btn-start-sorting" class="btn btn-primary" style="margin-top:12px;">
+        COMEÇAR A TRIAGEM! ⚙️
+      </button>
+    </div>
+  </div>
+
+  <!-- RESUMO RÁPIDO APÓS O APITO DOS 60s -> DIRETO PARA O SUPER CHEFÃO EM 1 CLIQUE! -->
+  <div id="overlay-sorting-summary" class="overlay">
+    <div class="quiz-card" style="max-width:470px;text-align:center;border-color:var(--orange);">
+      <span class="pill">📣 APITO FINAL · TRIAGEM CONCLUÍDA!</span>
+      <h2 id="ss-title" style="margin-top:8px;">TRIAGEM NA ESTEIRA FINALIZADA!</h2>
+      <div id="ss-perfect-badge" class="golden-can-banner" style="display:none;margin:8px 0;">
+        🏆 TRIAGEM PERFEITA! +200 PTS BÔNUS!
+      </div>
+
+      <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:10px 0;">
+        <div class="stat-box">
+          <div id="ss-correct" class="num">0</div>
+          <div class="lbl">Acertos</div>
+        </div>
+        <div class="stat-box">
+          <div id="ss-streak" class="num" style="color:#16A34A;">0</div>
+          <div class="lbl">Melhor Seq.</div>
+        </div>
+        <div class="stat-box">
+          <div id="ss-points" class="num" style="color:#FA551D;">+0</div>
+          <div class="lbl">Pts Triagem</div>
+        </div>
+      </div>
+
+      <p style="font-size:0.84rem;color:#273E24;font-weight:700;margin:6px 0 10px;">
+        🔥 O nó do <strong>Super Chefão do Desperdício</strong> foi desbloqueado no mapa!
+      </p>
+
+      <button id="btn-sorting-to-boss" class="btn btn-primary">
+        ENCARAR O SUPER CHEFÃO! 🔥
       </button>
     </div>
   </div>

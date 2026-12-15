@@ -224,6 +224,25 @@ window.SoundFX = (() => {
       tone(310, 0.12, 'sawtooth', 0.16, 0, 220);
       tone(280, 0.12, 'sawtooth', 0.16, 0.14, 190);
     },
+    laneSwitch() {
+      tone(340, 0.06, 'sine', 0.11, 0, 480);
+    },
+    potholeHit() {
+      tone(130, 0.18, 'sawtooth', 0.22, 0, 58);
+      tone(90, 0.14, 'square', 0.14, 0.05, 45);
+    },
+    whistle() {
+      // Apito claro de fim dos 60s da Triagem na Esteira!
+      tone(2450, 0.18, 'sine', 0.16, 0, 2650);
+      tone(2650, 0.28, 'triangle', 0.15, 0.18, 2380);
+    },
+    countdownTick(final = false) {
+      if (final) {
+        tone(880, 0.16, 'triangle', 0.2, 0, 1174);
+      } else {
+        tone(523.25, 0.08, 'triangle', 0.15, 0);
+      }
+    },
     victory() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
       const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52, 0.64, 0.78];

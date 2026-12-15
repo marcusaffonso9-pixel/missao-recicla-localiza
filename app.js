@@ -1,17 +1,16 @@
 /**
- * Controlador de Telas — Missão Recicla: Localiza Urbanismo (Rodada 9)
- * - Nova trajetória em 4 fases + Super Chefão (Sede → Rua → Caminhão → Cooperativa → Chefão) com mapa de 5 nós
- * - Transição curta "CARREGANDO O CAMINHÃO!" entre Fase 2A e 2B (sem quiz entre elas)
- * - Mini-etapa central de Triagem na Esteira na Fase 3 com 3 baias grandes tocáveis
- * - Chefão mais difícil (14 segmentos = 28 meios-pontos, 100s, Escudo de Saco no Ato 2, Chuva de Rejeito no Ato 3)
- * - Fim de fase manual (replay sem farm ou avançar), zero avisos técnicos, números oficiais 14/12/2026
+ * Controlador de Telas — Missão Recicla: Localiza Urbanismo (Prompt Final)
+ * - Trajetória em 5 etapas: Sede (50s) → Rua (45s) → Caminhão Top-Down (48s) → Galpão (35s) + Triagem 60s → Chefão (100s / 16 seg)
+ * - Transições enxutas em 1–2 cliques (Mapa + resumo integrados, abertura "HORA DA COLETA!", pausa com alerta antes da Triagem 60s)
+ * - Bônus de rapidez do Quiz variando de verdade com o tempo de resposta (+50 acerto + até +40 rapidez)
+ * - Explicação de teto de pontos e faixas de estrelas na tela final, números oficiais 14/12/2026 sem erros, zero avisos técnicos
  */
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
   const PUBLIC_URL = 'https://marcusaffonso9-pixel.github.io/missao-recicla-localiza/';
-  const DAILY_GOAL = (window.GAME_CONFIG && window.GAME_CONFIG.dailyGoal) || 1800;
+  const DAILY_GOAL = (window.GAME_CONFIG && window.GAME_CONFIG.dailyGoal) || 2500;
 
   let currentPlayer = null;
   let selectedHeroId = 'ze_coleta';
@@ -27,6 +26,9 @@
   let mapWalkRaf = null;
   let mapUnlockTimeout = null;
   let mapContinueCallback = null;
+  let mapReplayCallback = null;
+  let sortingCountdownTimer = null;
+  let visibilityPauseTimer = null;
 
   let lastSessionSummary = { score: 0, rank: null };
   let lastShareCard = null;
@@ -239,7 +241,7 @@
   }
 
   // =========================================================================
-  // MAPA DE PROGRESSO ETAPA POR ETAPA — 5 NÓS (SEDE → RUA → CAMINHÃO → COOPERATIVA → CHEFÃO)
+  // MAPA DE PROGRESSO + RESUMO INTEGRADO — 5 NÓS (1–2 CLIQUES ENTRE FASES!)
   // =========================================================================
   const MAP_POINTS = [
     { x: 55, y: 87 },
@@ -278,10 +280,26 @@
     }
   }
 
+  function clearSortingCountdown() {
+    if (sortingCountdownTimer) {
+      clearTimeout(sortingCountdownTimer);
+      sortingCountdownTimer = null;
+    }
+  }
+
   function advanceFromMap() {
     clearMapTimers();
     const cb = mapContinueCallback;
     mapContinueCallback = null;
+    mapReplayCallback = null;
+    if (cb) cb();
+  }
+
+  function replayFromMap() {
+    clearMapTimers();
+    const cb = mapReplayCallback;
+    mapContinueCallback = null;
+    mapReplayCallback = null;
     if (cb) cb();
   }
 
@@ -296,13 +314,13 @@
 
     const runFrames = ['run1', 'run2', 'run3', 'run4'];
     const birdFrames = ['assets/bird/beijaflor_fly1.webp', 'assets/bird/beijaflor_fly2.webp', 'assets/bird/beijaflor_fly3.webp'];
-    const duration = 1250;
+    const duration = 1100;
     const start = performance.now();
     traveler.classList.add('walking');
 
     const step = (now) => {
-      const rawT = Math.min(1, (now - start) / duration);
-      // Ease in-out cúbico suave
+      const elapsedMs = Math.max(0, now - start);
+      const rawT = Math.min(1, elapsedMs / duration);
       const t = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
       const mt = 1 - t;
       const x = mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x;
@@ -310,7 +328,7 @@
       traveler.style.left = `${x.toFixed(2)}%`;
       traveler.style.top = `${y.toFixed(2)}%`;
 
-      const fIdx = Math.floor((now - start) / 110);
+      const fIdx = Math.floor(elapsedMs / 110);
       heroImg.src = window.Sprites.getHeroAvatar(heroId, runFrames[fIdx % runFrames.length]);
       birdImg.src = birdFrames[fIdx % birdFrames.length];
 
@@ -327,25 +345,69 @@
     mapWalkRaf = requestAnimationFrame(step);
   }
 
+  function renderMapPhaseSummary(data) {
+    const box = $('#map-phase-summary');
+    if (!box) return;
+    if (!data) {
+      box.style.display = 'none';
+      return;
+    }
+    const rec = window.GameEngine.getPhaseRecord(data.phaseIndex);
+    const starsCount = (rec && rec.bestStars) || data.bestStars || 1;
+    const bestScore = (rec && rec.bestScore) || data.bestScore || 0;
+    const starsStr = '⭐'.repeat(starsCount) + '☆'.repeat(Math.max(0, 3 - starsCount));
+
+    const thumb = $('#mps-thumb');
+    if (thumb) {
+      thumb.src = data.isTopDownTruck
+        ? 'assets/props/caminhao_chegada.webp'
+        : window.Sprites.getHeroAvatar(data.heroId || getActiveHeroId(), 'celebrate');
+    }
+    $('#mps-headline').textContent = data.isTopDownTruck
+      ? '🚛 CHEGAMOS À COOPERATIVA BEIJA-FLOR!'
+      : data.improvedRecord
+      ? `🏆 NOVO RECORDE · ${data.phaseName.toUpperCase()}`
+      : `🎉 ${data.phaseName.toUpperCase()} SUPERADA!`;
+
+    const fracStr = data.isTopDownTruck
+      ? `♻️ ${data.attemptRecyclables || 0} recicláveis coletados`
+      : `♻️ ${data.attemptRecyclables || 0} · 🍌 ${data.attemptOrganics || 0}`;
+    $('#mps-metrics').textContent = `${starsStr} · Melhor: +${bestScore} pts · ${fracStr}`;
+
+    const goldenOk = Boolean(data.goldenFound || (rec && rec.goldenFound));
+    $('#mps-note').textContent = data.isTopDownTruck
+      ? 'Coletores acenando na chegada! Avance para a Cooperativa ou repita para melhorar sua pontuação.'
+      : goldenOk
+      ? '★ Lata Dourada Secreta encontrada nesta fase! Você pode repetir sem duplicar pontos ou avançar.'
+      : '☆ Dica: ainda há uma Lata Dourada Secreta nesta fase! Avance ou toque em Repetir.';
+    box.style.display = 'flex';
+  }
+
   function showProgressMap(stageIndex, onContinue, options = {}) {
     clearMapTimers();
     mapContinueCallback = onContinue;
-    const { animateFromPrev = false, partialScore = 0 } = options;
+    const {
+      animateFromPrev = false,
+      partialScore = 0,
+      phaseSummary = null,
+      onReplay = null,
+    } = options;
+    mapReplayCallback = onReplay;
     saveMapProgress(stageIndex, partialScore);
 
     const stageTitles = [
       'PRÓXIMA: FASE 1 · COLETA INTERNA (A SEDE)',
       'PRÓXIMA: FASE 2A · COLETA EXTERNA (A RUA)',
-      'PRÓXIMA: FASE 2B · TRANSPORTE NO CAMINHÃO',
-      'PRÓXIMA: FASE 3 · TRIAGEM NO GALPÃO BEIJA-FLOR',
+      'PRÓXIMA: FASE 2B · CAMINHÃO TOP-DOWN',
+      'PRÓXIMA: FASE 3 · GALPÃO + TRIAGEM (60s)',
       'DESAFIO FINAL: PÁTIO DO CHEFÃO!',
     ];
     const stageSubs = [
       'Etapa 1 liberada! Vença cada parada da rota para desbloquear a próxima.',
       'Coleta interna concluída! Saia para a rua levando os materiais até o caminhão.',
-      'Caminhão carregado! Organize a carga no baú rumo à Cooperativa Beija-Flor.',
-      'Chegamos à Cooperativa! Faça a triagem na esteira e encare o Galpão Beija-Flor.',
-      'Todas as 4 etapas vencidas! O Pátio do Super Chefão foi desbloqueado!',
+      'Hora da coleta top-down! Use ⬅ e ➡ para coletar só recicláveis e dourados até a cooperativa!',
+      'Chegamos à Cooperativa! Corra pelo galpão e separe os materiais nos 60 segundos de triagem!',
+      'Todas as etapas vencidas! O Pátio do Super Chefão foi desbloqueado!',
     ];
 
     $('#map-title').textContent = stageTitles[stageIndex] || 'MAPA DA MISSÃO';
@@ -353,19 +415,32 @@
     $('#map-pill').textContent = stageIndex === 4 ? '🔥 DESAFIO FINAL' : `ETAPA ${stageIndex + 1} DE 5`;
     $('#map-score-pill').textContent = `${partialScore} PTS`;
 
+    renderMapPhaseSummary(phaseSummary);
+
+    const btnReplay = $('#btn-map-replay');
+    if (btnReplay) {
+      btnReplay.style.display = onReplay ? 'inline-flex' : 'none';
+    }
+
     const btnGo = $('#btn-map-go');
-    btnGo.textContent = stageIndex === 4 ? 'ENCARAR O SUPER CHEFÃO! 🔥' : `INICIAR ETAPA ${stageIndex + 1} →`;
+    btnGo.textContent = stageIndex === 4
+      ? 'ENCARAR O SUPER CHEFÃO! 🔥'
+      : phaseSummary
+      ? `AVANÇAR · ETAPA ${stageIndex + 1} →`
+      : `INICIAR ETAPA ${stageIndex + 1} →`;
 
     const traveler = $('#map-traveler');
     const heroId = getActiveHeroId();
     $('#map-traveler-hero').src = window.Sprites.getHeroAvatar(heroId, 'idle');
     $('#map-traveler-bird').src = 'assets/bird/beijaflor_fly1.webp';
 
+    // Correção E: garante ZERO cadeados residuais em nós já desbloqueados ou atuais!
     const applyNodeVisuals = (unlockedUpTo, justUnlockedIdx = -1) => {
       $$('#map-board .map-node').forEach((node) => {
         const idx = Number(node.dataset.stage);
         const dot = node.querySelector('.map-dot');
         node.classList.remove('current', 'cleared', 'locked', 'unlock-pop');
+        dot.innerHTML = '';
         if (idx < unlockedUpTo) {
           node.classList.add('cleared');
           dot.innerHTML = '<img class="map-star-img" src="assets/elements/star_gold.webp" alt="Estrela" />';
@@ -393,18 +468,12 @@
       const prevIdx = stageIndex - 1;
       traveler.style.left = `${MAP_POINTS[prevIdx].x}%`;
       traveler.style.top = `${MAP_POINTS[prevIdx].y}%`;
-      applyNodeVisuals(prevIdx, -1);
+      // Já aplica todos os nós até stageIndex desbloqueados imediatamente para não haver cadeado residual se o usuário avançar rápido!
+      applyNodeVisuals(stageIndex, -1);
 
-      const prevNode = $(`#map-board .map-node[data-stage="${prevIdx}"]`);
-      if (prevNode) {
-        prevNode.classList.remove('current');
-        prevNode.classList.add('cleared');
-        prevNode.querySelector('.map-dot').innerHTML = '<img class="map-star-img" src="assets/elements/star_gold.webp" alt="Estrela" />';
-      }
-      $('#map-status-hint').textContent = 'Desbloqueando próxima parada...';
+      $('#map-status-hint').textContent = 'Avançando na rota...';
       showScreen('screen-map');
 
-      // 1) Acende trilha -> 2) Herói e Beija-flor caminham ao longo da curva -> 3) Cadeado abre!
       requestAnimationFrame(() => {
         const seg = $(`#map-path-${prevIdx}`);
         if (seg) seg.classList.add('unlocking');
@@ -418,7 +487,7 @@
             }
             $('#map-status-hint').textContent = 'Etapa liberada! Toque abaixo para jogar';
           });
-        }, 380);
+        }, 280);
       });
     } else {
       traveler.style.left = `${MAP_POINTS[stageIndex].x}%`;
@@ -430,7 +499,8 @@
   }
 
   // =========================================================================
-  // QUIZ DAS 3 FRAÇÕES (Quiz 1 = Reciclável, Quiz 2 = Orgânico, Quiz 3 = Rejeito)
+  // QUIZ DAS 3 FRAÇÕES (F1 = Reciclável, F2B = Orgânico, F3 = Rejeito antes da Triagem)
+  // Correção G: bônus de rapidez variando de verdade com o tempo de resposta!
   // =========================================================================
   const FRACTION_LABELS = {
     reciclavel: 'RECICLÁVEL ♻️',
@@ -492,11 +562,11 @@
     optsWrap.innerHTML = '';
     let answered = false;
 
-    const totalMs = 12000;
+    const totalMs = 15000;
     const quizOpenedAt = performance.now();
     const timerBadge = $('#quiz-timer-badge');
     const timerBar = $('#quiz-timer-bar');
-    timerBadge.textContent = '⏱️ 12s';
+    timerBadge.textContent = '⏱️ 15s';
     timerBar.style.width = '100%';
     timerBar.className = 'quiz-timer-bar';
 
@@ -508,15 +578,17 @@
 
       const correctIdx = indexed.findIndex((o) => o.isCorrect);
       const correctText = correctIdx >= 0 ? indexed[correctIdx].text : '';
-      const elapsedMs = Math.min(totalMs, performance.now() - quizOpenedAt);
+      const elapsedMs = Math.min(totalMs, Math.max(0, performance.now() - quizOpenedAt));
       const leftRatio = Math.max(0, (totalMs - elapsedMs) / totalMs);
-      const speedBonus = isCorrect ? Math.round(leftRatio * 30) : 0;
+      // Curva suave: responder em ~1s rende ~+36/+38; em ~5s rende ~+23; em ~10s rende ~+10; no último segundo ~+2!
+      const speedBonus = isCorrect ? Math.round(Math.pow(leftRatio, 1.3) * 40) : 0;
+      const secFmt = (elapsedMs / 1000).toFixed(1).replace('.', ',');
 
       if (isCorrect && chosenBtn) {
         chosenBtn.classList.add('correct');
         window.SoundFX.quizCorrect();
         const totalPts = 50 + speedBonus;
-        fb.textContent = `✅ +50 acerto +${speedBonus} rapidez = +${totalPts} pts! ${q.feedback}`;
+        fb.textContent = `✅ (${secFmt}s) +50 acerto +${speedBonus} rapidez = +${totalPts} pts! ${q.feedback}`;
       } else {
         if (chosenBtn) chosenBtn.classList.add('wrong');
         if (correctIdx >= 0) optsWrap.children[correctIdx].classList.add('correct');
@@ -527,7 +599,11 @@
           : `💡 A resposta certa é "${correctText}". ${expl}`;
       }
       fb.classList.add('show');
-      $('#btn-quiz-next').style.display = 'inline-flex';
+      const nextBtn = $('#btn-quiz-next');
+      nextBtn.textContent = phaseFinishData && phaseFinishData.quizBeforeSorting
+        ? 'IR PARA A TRIAGEM (60s) ⚙️ →'
+        : 'CONTINUAR NO MAPA →';
+      nextBtn.style.display = 'inline-flex';
 
       window.GameEngine.applyQuizResult(isCorrect, false, speedBonus);
       window.GameBackend.recordQuizAnswer({
@@ -561,85 +637,126 @@
   }
 
   // =========================================================================
-  // FIM DE FASE MANUAL: "JOGAR NOVAMENTE A FASE" OU "AVANÇAR PARA A PRÓXIMA"
+  // TRANSIÇÕES ENXUTAS (1–2 CLIQUES): RESULTADO + MAPA COMBINADOS / CAMINHÃO / TRIAGEM 60s
   // =========================================================================
-  function openPhaseResultModal(data) {
+  function showCombinedMapAfterPhase(data) {
     pendingPhaseResultData = data;
-    const latestStats = window.GameEngine.getSessionStats();
-    const rec = window.GameEngine.getPhaseRecord(data.phaseIndex);
+    const nextStage = window.GameEngine.getNextStageIndex();
+    const st = window.GameEngine.getSessionStats();
+    showProgressMap(
+      nextStage,
+      () => {
+        pendingPhaseResultData = null;
+        showScreen('screen-game');
+        window.GameEngine.advanceAfterPhaseResult();
+      },
+      {
+        animateFromPrev: true,
+        partialScore: st ? st.score : (data ? data.totalScore : 0),
+        phaseSummary: data,
+        onReplay: () => {
+          pendingPhaseResultData = null;
+          showScreen('screen-game');
+          window.GameEngine.replayCurrentPhase();
+        },
+      }
+    );
+  }
 
-    $('#pc-hero-img').src = window.Sprites.getHeroAvatar(data.heroId, 'celebrate');
-    $('#pc-pill').textContent = data.improvedRecord ? '🏆 NOVO RECORDE DA FASE!' : '🎉 FASE SUPERADA!';
-    $('#pc-phase-name').textContent = `${data.phaseName.toUpperCase()} CONCLUÍDA`;
+  function openTruckLoadingTransition(data) {
+    const latest = window.GameEngine.getSessionStats();
+    const rec = (latest && latest.recyclablesCollected) || (data && data.totalRecyclables) || 0;
+    const org = (latest && latest.organicsCollected) || (data && data.totalOrganics) || 0;
+    if ($('#tl-rec-count')) $('#tl-rec-count').textContent = `♻️ ${rec} recicláveis até agora`;
+    if ($('#tl-org-count')) $('#tl-org-count').textContent = `🍌 ${org} orgânicos`;
+    saveMapProgress(2, latest ? latest.score : 0);
+    window.SoundFX.truckAlert();
+    $('#overlay-truck-loading').classList.add('active');
+  }
 
-    const starsCount = (rec && rec.bestStars) || data.bestStars || 1;
-    $('#pc-stars-row').textContent = '⭐'.repeat(starsCount) + '☆'.repeat(Math.max(0, 3 - starsCount));
-    const cargoBonusNote = data.truckCargoBonus > 0
-      ? `🚛 Carga organizada no baú rendeu +${data.truckCargoBonus} pts bônus! `
-      : '';
-    $('#pc-subtitle').textContent = cargoBonusNote + (data.quizAlreadyDone
-      ? 'Replay concluído! Vale sempre a sua melhor passagem (sem duplicar pontos).'
-      : data.loadingTruckAfter
-      ? 'Materiais da rua prontos para embarque! Repita a fase ou carregue o caminhão.'
-      : 'Você escolhe: quer repetir para tentar mais pontos ou avançar no mapa?');
-
-    const goldenPill = $('#pc-golden-pill');
-    if (data.goldenFound || (rec && rec.goldenFound)) {
-      goldenPill.className = 'pc-golden-pill';
-      goldenPill.textContent = '★ Lata Dourada Secreta desta fase: ENCONTRADA!';
-    } else {
-      goldenPill.className = 'pc-golden-pill missing';
-      goldenPill.textContent = '☆ Lata Dourada Secreta ainda escondida na rota alta desta fase';
+  function openSortingIntroModal() {
+    clearSortingCountdown();
+    const heroId = getActiveHeroId();
+    if ($('#si-hero-img')) {
+      $('#si-hero-img').src = window.Sprites.getHeroAvatar(heroId, 'celebrate');
     }
-
-    const meta = [
-      { key: 'papel', img: 'assets/items/papel.webp', label: 'Papel' },
-      { key: 'pet', img: 'assets/items/pet.webp', label: 'PET' },
-      { key: 'vidro', img: 'assets/items/vidro.webp', label: 'Vidro' },
-      { key: 'latinha', img: 'assets/items/latinha.webp', label: 'Latinha' },
-      { key: 'organico', img: 'assets/organics/banana.webp', label: 'Orgânico' },
-      { key: 'lata_dourada', img: 'assets/items/lata_dourada.webp', label: 'Ouro' },
-    ];
-
-    const phaseItems = { ...(data.phaseItems || {}) };
-    if (data.goldenFound || (rec && rec.goldenFound)) {
-      phaseItems.lata_dourada = Math.max(1, phaseItems.lata_dourada || 0);
+    const cd = $('#si-countdown');
+    const btn = $('#btn-start-sorting');
+    if (cd) {
+      cd.style.display = 'none';
+      cd.textContent = '3';
     }
-    $('#pc-items-grid').innerHTML = meta
-      .map((m) => `
-        <div class="pc-item-box">
-          <img class="pc-ic-img" src="${m.img}" alt="${m.label}" />
-          <span class="nm">${m.label}</span>
-          <span class="qt">${phaseItems[m.key] || 0}</span>
-        </div>
-      `)
-      .join('');
-
-    $('#pc-total-items').textContent = `♻️ ${data.attemptRecyclables || 0} · 🍌 ${data.attemptOrganics || 0}`;
-    $('#pc-phase-pts').textContent = `+${(rec && rec.bestScore) || data.bestScore || 0}`;
-    $('#pc-total-pts').textContent = latestStats ? latestStats.score : data.totalScore;
-
-    const isLastPhase = data.phaseIndex === window.GAME_CONFIG.phases.length - 1;
-    const btnAdv = $('#btn-pc-advance');
-    if (data.loadingTruckAfter) {
-      btnAdv.textContent = 'CARREGAR O CAMINHÃO 🚛 →';
-    } else if (isLastPhase) {
-      btnAdv.textContent = 'AVANÇAR PARA O CHEFÃO →';
-    } else {
-      btnAdv.textContent = 'AVANÇAR PARA A PRÓXIMA →';
+    if (btn) {
+      btn.disabled = false;
+      btn.style.display = 'inline-flex';
+      btn.textContent = 'COMEÇAR A TRIAGEM! ⚙️';
     }
+    $('#overlay-sorting-intro').classList.add('active');
+  }
 
-    $('#overlay-phase-clear').classList.add('active');
+  function startSortingWithCountdown() {
+    const btn = $('#btn-start-sorting');
+    const cd = $('#si-countdown');
+    if (btn) {
+      btn.disabled = true;
+      btn.style.display = 'none';
+    }
+    if (cd) {
+      cd.style.display = 'block';
+    }
+    const steps = ['3', '2', '1', 'VAI!'];
+    let idx = 0;
+    const tick = () => {
+      if (idx < steps.length) {
+        if (cd) cd.textContent = steps[idx];
+        window.SoundFX.countdownTick(idx === steps.length - 1);
+        idx += 1;
+        sortingCountdownTimer = setTimeout(tick, idx === steps.length ? 300 : 380);
+      } else {
+        sortingCountdownTimer = null;
+        $('#overlay-sorting-intro').classList.remove('active');
+        showScreen('screen-game');
+        window.GameEngine.startDedicatedSortingStage();
+      }
+    };
+    tick();
+  }
+
+  function handleSortingFinished(summary) {
+    const st = window.GameEngine.getSessionStats();
+    saveMapProgress(4, st ? st.score : 0);
+    if ($('#ss-correct')) $('#ss-correct').textContent = summary.correct || 0;
+    if ($('#ss-streak')) $('#ss-streak').textContent = `${summary.bestStreak || 0}×`;
+    if ($('#ss-points')) $('#ss-points').textContent = `+${summary.points || 0}`;
+    const badge = $('#ss-perfect-badge');
+    if (badge) {
+      badge.style.display = (summary.isPerfect || summary.perfect) ? 'block' : 'none';
+    }
+    $('#overlay-sorting-summary').classList.add('active');
   }
 
   function handlePhaseFinished(data) {
-    // Fase 1 (Reciclável), 2B (Orgânico) e 3 (Rejeito) têm Quiz na 1ª conclusão;
-    // Fase 2A (A Rua) NÃO tem quiz — passa direto ao resultado e à transição "CARREGANDO O CAMINHÃO!"
+    // 1) Fase 3 Galpão (35s): Quiz de Rejeito -> Pausa com Alerta -> Triagem de 60s -> Direto para o Chefão!
+    if (data.quizBeforeSorting) {
+      if (data.hasQuizAfter && !data.quizAlreadyDone) {
+        openQuizModal({ phaseIndex: data.phaseIndex, phaseFinishData: data });
+      } else {
+        openSortingIntroModal();
+      }
+      return;
+    }
+    // 2) Fase 1 (Reciclável) e Fase 2B Caminhão (Orgânico): Quiz -> Mapa com resumo integrado (1–2 cliques!)
     if (data.hasQuizAfter && !data.quizAlreadyDone) {
       openQuizModal({ phaseIndex: data.phaseIndex, phaseFinishData: data });
-    } else {
-      openPhaseResultModal(data);
+      return;
     }
+    // 3) Fase 2A (A Rua): direto para abertura "HORA DA COLETA!" com caminhão de frente -> 1 clique para dirigir!
+    if (data.loadingTruckAfter) {
+      openTruckLoadingTransition(data);
+      return;
+    }
+    // 4) Replays: Mapa com resumo integrado + botão Repetir / Avançar
+    showCombinedMapAfterPhase(data);
   }
 
   function closeQuizToPhaseResult() {
@@ -649,34 +766,11 @@
     if (!activeQuizContext) return;
     const data = activeQuizContext.phaseFinishData;
     activeQuizContext = null;
-    if (data) {
-      openPhaseResultModal(data);
+    if (data && data.quizBeforeSorting) {
+      openSortingIntroModal();
+    } else if (data) {
+      showCombinedMapAfterPhase(data);
     }
-  }
-
-  function proceedToNextMapStage() {
-    const nextStage = window.GameEngine.getNextStageIndex();
-    const st = window.GameEngine.getSessionStats();
-    showProgressMap(
-      nextStage,
-      () => {
-        showScreen('screen-game');
-        window.GameEngine.advanceAfterPhaseResult();
-      },
-      { animateFromPrev: true, partialScore: st ? st.score : 0 }
-    );
-  }
-
-  function openTruckLoadingTransition(data) {
-    const heroId = (data && data.heroId) || getActiveHeroId();
-    const latest = window.GameEngine.getSessionStats();
-    const rec = (latest && latest.recyclablesCollected) || (data && data.totalRecyclables) || 0;
-    const org = (latest && latest.organicsCollected) || (data && data.totalOrganics) || 0;
-    if ($('#tl-hero-img')) $('#tl-hero-img').src = window.Sprites.getHeroAvatar(heroId, 'throw');
-    if ($('#tl-rec-count')) $('#tl-rec-count').textContent = `♻️ ${rec} recicláveis no baú`;
-    if ($('#tl-org-count')) $('#tl-org-count').textContent = `🍌 ${org} orgânicos`;
-    window.SoundFX.truckAlert();
-    $('#overlay-truck-loading').classList.add('active');
   }
 
   function handlePhaseAdvance() {
@@ -689,7 +783,7 @@
       openTruckLoadingTransition(finishedData);
       return;
     }
-    proceedToNextMapStage();
+    showCombinedMapAfterPhase(finishedData);
   }
 
   function handlePhaseReplay() {
@@ -703,6 +797,7 @@
   function startNewRun() {
     sessionQuestionIds = [];
     clearMapProgress();
+    clearSortingCountdown();
     window.SoundFX.unlock();
     const heroId = getActiveHeroId();
     if (currentPlayer && currentPlayer.hero !== heroId) {
@@ -711,14 +806,14 @@
     }
     $('#hud-player-name').textContent = currentPlayer ? currentPlayer.name : '';
 
-    // Mapa inicial: SÓ Fase 1 ativa (Fases 2, 3 e Chefão com cadeado!)
+    // Mapa inicial: SÓ Fase 1 ativa (demais etapas com cadeado!)
     showProgressMap(
       0,
       () => {
         showScreen('screen-game');
         window.GameEngine.startSession(heroId);
       },
-      { animateFromPrev: false, partialScore: 0 }
+      { animateFromPrev: false, partialScore: 0, phaseSummary: null, onReplay: null }
     );
   }
 
@@ -832,19 +927,49 @@
     $('#res-organics').textContent = stats.organicsCollected || 0;
     $('#res-quiz').textContent = `${stats.quizCorrect}/${stats.quizTotal}`;
 
-    const maxStars = stats.maxStars || (window.GAME_CONFIG && window.GAME_CONFIG.maxStars) || 12;
+    const maxStars = stats.maxStars || (window.GAME_CONFIG && window.GAME_CONFIG.maxStars) || 5;
     const goalEl = $('#res-daily-goal');
     if (stats.score >= DAILY_GOAL) {
       goalEl.className = 'daily-goal-banner achieved';
-      goalEl.innerHTML = `🏅 <strong>META DO DIA BATIDA!</strong> Você superou os ${DAILY_GOAL.toLocaleString('pt-BR')} pontos! (${stats.stars || 0}/${maxStars} ⭐)`;
+      goalEl.innerHTML = `🏅 <strong>META DO DIA BATIDA!</strong> Você superou os ${DAILY_GOAL.toLocaleString('pt-BR')} pontos! (${stats.stars || 1}/${maxStars} ⭐)`;
     } else {
       const faltaMeta = DAILY_GOAL - stats.score;
       goalEl.className = 'daily-goal-banner';
-      goalEl.innerHTML = `🎯 Meta de hoje: <strong>${DAILY_GOAL.toLocaleString('pt-BR')} pts</strong> — faltam só <strong>${faltaMeta} pts</strong>! (${stats.stars || 0}/${maxStars} ⭐)`;
+      goalEl.innerHTML = `🎯 Meta de hoje: <strong>${DAILY_GOAL.toLocaleString('pt-BR')} pts</strong> — faltam só <strong>${faltaMeta} pts</strong>! (${stats.stars || 1}/${maxStars} ⭐)`;
     }
 
-    const coletaNum = ((Math.max(1, data.totalSessions) - 1) % 68) + 1;
-    $('#res-coleta').textContent = `Você fez a coleta nº ${coletaNum} de 68 do Programa Localiza Recicla!`;
+    // Correção G: explicar na tela final o teto de pontos (7.170) e as faixas de estrelas!
+    const explainerEl = $('#res-score-explainer');
+    if (explainerEl && window.GAME_CONFIG) {
+      const cfgMax = window.GAME_CONFIG.maxMatchScore || 7170;
+      const breakdown = window.GAME_CONFIG.scoreBreakdown || [];
+      const tiers = window.GAME_CONFIG.starTiers || [];
+      let currentTier = tiers[0] || { stars: 1, minScore: 0, label: 'Iniciante' };
+      let nextTier = null;
+      for (let i = 0; i < tiers.length; i++) {
+        if (stats.score >= tiers[i].minScore) {
+          currentTier = tiers[i];
+          nextTier = tiers[i + 1] || null;
+        }
+      }
+      const tiersSummary = tiers
+        .map((t) => `${t.stars}⭐ (${t.minScore.toLocaleString('pt-BR')})`)
+        .join(' · ');
+      const nextLine = nextTier
+        ? `⭐ Sua faixa: <strong>${currentTier.label} (${currentTier.stars}/${maxStars}⭐)</strong> — faltam <strong>${Math.max(1, nextTier.minScore - stats.score).toLocaleString('pt-BR')} pts</strong> para a próxima estrela: <strong>${nextTier.stars}⭐ ${nextTier.label}</strong>!`
+        : `🌟 Nível máximo atingido: <strong>${currentTier.label} (${maxStars}/${maxStars}⭐)</strong>!`;
+      const pillsHtml = breakdown
+        .map((b) => `<span class="score-cap-pill ${b.label.includes('Triagem') ? 'highlight' : ''}">${escapeHtml(b.label)}: até ${b.cap.toLocaleString('pt-BR')}</span>`)
+        .join('');
+      explainerEl.innerHTML = `
+        <div class="score-explainer-title">📊 Teto da partida: ${cfgMax.toLocaleString('pt-BR')} pts</div>
+        <div class="score-cap-grid">${pillsHtml}</div>
+        <div class="star-tier-note">Faixas: ${tiersSummary}<br>${nextLine}</div>
+      `;
+    }
+
+    // Correção C: texto claro e sem confusão (nunca usar o formato antigo de contagem por empresa!)
+    $('#res-coleta').textContent = 'Programa Localiza Recicla: 68 coletas em 3 anos!';
 
     const fact = window.GAME_CONFIG.impactFacts[factIndex % window.GAME_CONFIG.impactFacts.length];
     factIndex += 1;
@@ -923,7 +1048,7 @@
     $$('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
 
     const myKey = currentPlayer ? window.GameBackend.makePlayerKey(currentPlayer.name, currentPlayer.area) : null;
-    const maxStars = (window.GAME_CONFIG && window.GAME_CONFIG.maxStars) || 12;
+    const maxStars = (window.GAME_CONFIG && window.GAME_CONFIG.maxStars) || 5;
 
     const formatMeta = (p) => {
       const parts = [escapeHtml(p.area)];
@@ -1077,15 +1202,15 @@
   }
 
   function bindEvents() {
-    // Anti-congelamento: pausa automática ao perder visibilidade ou foco
+    // Correção E: pausa automática só com troca real de aba (visibilitychange com debounce de 300ms; sem blur acidental ao segurar botões!)
     document.addEventListener('visibilitychange', () => {
+      clearTimeout(visibilityPauseTimer);
       if (document.hidden && window.GameEngine.isActiveGameplay()) {
-        openPauseModal('visibility');
-      }
-    });
-    window.addEventListener('blur', () => {
-      if (window.GameEngine.isActiveGameplay()) {
-        openPauseModal('visibility');
+        visibilityPauseTimer = setTimeout(() => {
+          if (document.hidden && window.GameEngine.isActiveGameplay()) {
+            openPauseModal('visibility');
+          }
+        }, 300);
       }
     });
 
@@ -1188,11 +1313,17 @@
       startNewRun();
     });
 
-    // Mapa avança apenas quando o jogador toca no botão (sem avanço automático apressado!)
+    // Mapa integrado com resumo da fase: 1–2 cliques (Repetir ou Avançar)!
     $('#btn-map-go').addEventListener('click', () => {
       window.SoundFX.click();
       advanceFromMap();
     });
+    if ($('#btn-map-replay')) {
+      $('#btn-map-replay').addEventListener('click', () => {
+        window.SoundFX.click();
+        replayFromMap();
+      });
+    }
 
     $('#btn-pause').addEventListener('click', () => openPauseModal('manual'));
     $('#btn-resume-game').addEventListener('click', () => {
@@ -1219,12 +1350,15 @@
       window.SoundFX.click();
       clearQuizTimer();
       clearMapTimers();
+      clearSortingCountdown();
       window.GameEngine.stop();
       $('#overlay-confirm-exit').classList.remove('active');
       $('#overlay-pause').classList.remove('active');
       $('#overlay-phase-clear').classList.remove('active');
       $('#overlay-quiz').classList.remove('active');
       if ($('#overlay-truck-loading')) $('#overlay-truck-loading').classList.remove('active');
+      if ($('#overlay-sorting-intro')) $('#overlay-sorting-intro').classList.remove('active');
+      if ($('#overlay-sorting-summary')) $('#overlay-sorting-summary').classList.remove('active');
       showScreen('screen-home');
     });
 
@@ -1246,7 +1380,25 @@
     btnThrow.addEventListener('touchstart', (e) => { e.preventDefault(); window.GameEngine.triggerThrowBin(); }, { passive: false });
     btnThrow.addEventListener('click', () => window.GameEngine.triggerThrowBin());
 
-    // Botões grandes da Triagem na Esteira (Fase 3 central)
+    // Botões grandes ESQUERDA / DIREITA do Caminhão Top-Down (Fase 2B)
+    const bindTruckDirBtn = (sel, dir) => {
+      const btn = $(sel);
+      if (!btn) return;
+      let lastTouch = 0;
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        lastTouch = Date.now();
+        window.GameEngine.triggerTruckLane(dir);
+      }, { passive: false });
+      btn.addEventListener('click', () => {
+        if (Date.now() - lastTouch < 350) return;
+        window.GameEngine.triggerTruckLane(dir);
+      });
+    };
+    bindTruckDirBtn('#btn-truck-left', -1);
+    bindTruckDirBtn('#btn-truck-right', 1);
+
+    // Botões grandes da Triagem na Esteira (60s)
     const bindSortBtn = (sel, fraction) => {
       const btn = $(sel);
       if (!btn) return;
@@ -1265,19 +1417,38 @@
     bindSortBtn('#btn-sort-organico', 'organico');
     bindSortBtn('#btn-sort-rejeito', 'rejeito');
 
-    // Transição curta "CARREGANDO O CAMINHÃO!" (Fase 2A -> Mapa desbloqueia 2B)
+    // Abertura "HORA DA COLETA!" (Fase 2A -> 1 clique direto para dirigir o Caminhão Top-Down!)
     if ($('#btn-truck-loading-go')) {
       $('#btn-truck-loading-go').addEventListener('click', () => {
         window.SoundFX.click();
         $('#overlay-truck-loading').classList.remove('active');
-        proceedToNextMapStage();
+        showScreen('screen-game');
+        window.GameEngine.advanceAfterPhaseResult();
       });
     }
 
-    // Quiz -> vai para a tela manual de resultado da fase (Replay ou Avançar)!
+    // Pausa com alerta antes da Triagem 60s -> contagem 3-2-1 após o toque!
+    if ($('#btn-start-sorting')) {
+      $('#btn-start-sorting').addEventListener('click', () => {
+        window.SoundFX.click();
+        startSortingWithCountdown();
+      });
+    }
+
+    // Fim dos 60s de triagem -> 1 clique direto para o Super Chefão!
+    if ($('#btn-sorting-to-boss')) {
+      $('#btn-sorting-to-boss').addEventListener('click', () => {
+        window.SoundFX.click();
+        $('#overlay-sorting-summary').classList.remove('active');
+        showScreen('screen-game');
+        window.GameEngine.startBoss();
+      });
+    }
+
+    // Quiz -> vai para Mapa integrado (ou Pausa da Triagem após Fase 3!)
     $('#btn-quiz-next').addEventListener('click', closeQuizToPhaseResult);
 
-    // Botões manuais do fim de fase (sem avanço automático nem clique acidental fora!)
+    // Fallback manual do modal antigo (caso acionado)
     $('#btn-pc-advance').addEventListener('click', handlePhaseAdvance);
     $('#btn-pc-replay').addEventListener('click', handlePhaseReplay);
 
@@ -1484,12 +1655,19 @@
 
         $('#hud-score').textContent = `${hud.score} PTS`;
 
+        const isBoss = hud.mode === 'boss' || hud.mode === 'boss_capture' || hud.mode === 'boss_timeout';
+        const isSorting = hud.mode === 'sorting';
+        const isTruck = hud.mode === 'truck' || Boolean(hud.isTopDownTruck);
+
         if ($('#hud-fractions')) {
-          $('#hud-fractions').textContent = `♻️ ${hud.recyclables || 0} · 🍌 ${hud.organics || 0}`;
+          $('#hud-fractions').textContent = isTruck
+            ? `♻️ ${hud.recyclables || 0}`
+            : `♻️ ${hud.recyclables || 0} · 🍌 ${hud.organics || 0}`;
         }
         const compEl = $('#hud-compost');
         const compTxt = $('#hud-compost-txt');
         if (compEl && compTxt) {
+          compEl.style.display = (isTruck || isSorting) ? 'none' : 'inline-flex';
           if (hud.compostSec > 0) {
             compEl.classList.add('active');
             compTxt.textContent = `🌱 ${hud.compostSec}s`;
@@ -1508,11 +1686,11 @@
         if (hud.shield) buffs.push('🛡️');
         $('#hud-buffs').textContent = buffs.join(' ');
 
-        const isBoss = hud.mode === 'boss' || hud.mode === 'boss_capture' || hud.mode === 'boss_timeout';
-        const isSorting = hud.mode === 'sorting';
         const runnerControls = $('#runner-controls');
+        const truckControls = $('#truck-controls');
         const sortControls = $('#sort-controls');
-        if (runnerControls) runnerControls.style.display = isSorting ? 'none' : 'flex';
+        if (runnerControls) runnerControls.style.display = (isSorting || isTruck) ? 'none' : 'flex';
+        if (truckControls) truckControls.style.display = isTruck ? 'flex' : 'none';
         if (sortControls) sortControls.style.display = isSorting ? 'flex' : 'none';
 
         $('#btn-touch-duck').style.display = isBoss ? 'none' : 'flex';
@@ -1526,7 +1704,7 @@
             : hud.bossHeldItem
             ? (hud.bossForceLevel >= 3
               ? '⚡ SUPER LANÇAR (+1 HP)!'
-              : hud.bossCriticalReady
+              : hud.bossCriticalReady && !hud.bossCritCooldown
               ? '✨ LANÇAR = CRÍTICO!'
               : hud.bossHeldKind === 'organic'
               ? '🍌 LANÇAR ORGÂNICO!'
@@ -1541,12 +1719,13 @@
         const hpFmt = Number.isInteger(hpSegExact) ? String(hpSegExact) : hpSegExact.toFixed(1);
         $('#hud-phase').textContent =
           isBoss
-            ? `CHEFÃO ATO ${hud.bossAct} · HP ${hpFmt}/${hud.bossSegments || 14} · ${hud.timeLeft}s`
+            ? `CHEFÃO ATO ${hud.bossAct} · HP ${hpFmt}/${hud.bossSegments || 16} · ${hud.timeLeft}s`
             : `${hud.label} · ${hud.timeLeft}s`;
         $('#hud-bar-fill').style.width = `${Math.round(hud.progress * 100)}%`;
       },
       onRequestPause: openPauseModal,
       onPhaseFinished: handlePhaseFinished,
+      onSortingFinished: handleSortingFinished,
       onSessionFinish: handleSessionFinish,
     });
 
