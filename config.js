@@ -394,7 +394,7 @@ window.GAME_CONFIG = {
   // Preencha url e anonKey do projeto Supabase (veja supabase-schema.sql).
   // =========================================================================
   supabase: {
-    url: '',       // Ex: 'https://SEU-PROJETO.supabase.co'
-    anonKey: '',   // Ex: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+    url: 'https://qtlhvzeravirejpewkpb.supabase.co',
+    anonKey: 'sb_publishable_m9Vj-JZ5Bc7q52NjqXmlKA_3nzzOVza',
   },
 };
