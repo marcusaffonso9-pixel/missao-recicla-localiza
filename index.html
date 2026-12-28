@@ -714,5 +714,28 @@
   <script src="share-card.js"></script>
   <script src="game.js"></script>
   <script src="app.js"></script>
+<script>
+/* Bloqueio temporário Missão Recicla: 28/12/2026 17h até 29/12/2026 08h (America/Sao_Paulo) */
+(function(){
+  var start=Date.parse('2026-12-28T17:00:00-03:00');
+  var end=Date.parse('2026-12-29T08:00:00-03:00');
+  function check(){
+    var now=Date.now();
+    if(now>=start && now<end){
+      if(!document.getElementById('bloqueio-temporario')){
+        var o=document.createElement('div');
+        o.id='bloqueio-temporario';
+        o.style.cssText='position:fixed;inset:0;z-index:99999;background:#273E24;color:#FFFDE8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:sans-serif';
+        o.innerHTML='<div style="font-size:56px">♻️</div><h1 style="margin:12px 0;font-size:28px">Missão pausada!</h1><p style="font-size:18px;line-height:1.5;max-width:420px">O ranking foi encerrado por hoje.<br>O game volta amanhã, <strong>29/12 às 8h</strong>, na apresentação dos resultados. 🏆</p>';
+        document.body.appendChild(o);
+      }
+      setTimeout(function(){location.reload();}, Math.min(end-now+1000, 60000));
+    } else if(now<start){
+      setTimeout(check, Math.min(start-now+500, 60000));
+    }
+  }
+  if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',check);}else{check();}
+})();
+</script>
 </body>
 </html>
