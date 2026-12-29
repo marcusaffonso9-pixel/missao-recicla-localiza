@@ -29,6 +29,7 @@
   let mapReplayCallback = null;
   let sortingCountdownTimer = null;
   let visibilityPauseTimer = null;
+  let presenceTimer = null;
 
   let lastSessionSummary = { score: 0, rank: null };
   let lastShareCard = null;
@@ -793,7 +794,20 @@
     window.GameEngine.replayCurrentPhase();
   }
 
+  // Presença "jogando agora" no telão: ping ao iniciar e a cada 45s até concluir/sair.
+  function startPresence() {
+    stopPresence();
+    if (!currentPlayer || !window.GameBackend.recordPresence) return;
+    const ping = () => { try { window.GameBackend.recordPresence(currentPlayer.name, currentPlayer.area); } catch (e) {} };
+    ping();
+    presenceTimer = setInterval(ping, 45000);
+  }
+  function stopPresence() {
+    if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+  }
+
   function startNewRun() {
+    startPresence();
     sessionQuestionIds = [];
     clearMapProgress();
     clearSortingCountdown();
@@ -853,6 +867,7 @@
   }
 
   async function handleSessionFinish(stats) {
+    stopPresence();
     sessionsPlayedThisDevice += 1;
     localStorage.setItem('mr_runs_count', String(sessionsPlayedThisDevice));
 
@@ -1349,6 +1364,7 @@
       clearQuizTimer();
       clearMapTimers();
       clearSortingCountdown();
+      stopPresence();
       window.GameEngine.stop();
       $('#overlay-confirm-exit').classList.remove('active');
       $('#overlay-pause').classList.remove('active');

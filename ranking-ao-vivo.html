@@ -14,12 +14,20 @@ img{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#fff}
 .avatar{width:64px;height:64px;border-radius:50%;background:#2e7d32;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900}
 .empty{text-align:center;font-size:clamp(26px,4vw,46px);padding:70px 20px;line-height:1.35}
 .meta{padding:0 32px;opacity:.9} a{color:#ffe082}
+.playing{margin:10px 32px 0;background:rgba(255,179,0,.16);border:2px solid rgba(255,179,0,.55);border-radius:20px;padding:14px 20px}
+.playing h2{margin:0 0 8px;font-size:clamp(20px,2.6vw,30px)}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{background:#fff;color:#17351f;font-weight:800;font-size:clamp(17px,2.2vw,24px);border-radius:999px;padding:8px 16px}
+.chip .dot{color:#2e7d32}
+.playing .none{opacity:.9;font-size:clamp(16px,2vw,21px)}
 </style></head><body>
 <header><div><h1>🏆 Missão Recicla — ranking ao vivo</h1><div class="sub">Dinâmica da apresentação · maior pontuação da rodada ganha o brinde</div></div>
 <div><button onclick="zerar()">↺ Zerar ranking agora</button> <button class="alt" onclick="document.documentElement.requestFullscreen()">⛶ Tela cheia</button></div></header>
-<div class="meta" id="meta">Carregando…</div><main id="list"></main>
+<div class="meta" id="meta">Carregando…</div>
+<section class="playing" id="playing"><h2>🎮 Jogando agora</h2><div class="none">Carregando…</div></section>
+<main id="list"></main>
 <script>
-const URLDB='https://qtlhvzeravirejpewkpb.supabase.co/rest/v1/game_sessions';
+const BASE='https://qtlhvzeravirejpewkpb.supabase.co/rest/v1/';
 const KEY='sb_publishable_m9Vj-JZ5Bc7q52NjqXmlKA_3nzzOVza';
 const params=new URLSearchParams(location.search);
 const INICIO_DINAMICA='2026-12-29T03:00:00.000Z';let desde=params.get('desde')||localStorage.getItem('mr_desde')||INICIO_DINAMICA;if(desde<INICIO_DINAMICA)desde=INICIO_DINAMICA;
@@ -27,19 +35,34 @@ function zerar(){if(!confirm('Zerar o ranking da dinâmica agora? As partidas an
  desde=new Date().toISOString();localStorage.setItem('mr_desde',desde);
  history.replaceState(null,'','?desde='+encodeURIComponent(desde));load();}
 function norm(s){return (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function getJSON(path){const r=await fetch(BASE+path,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});if(!r.ok)throw new Error(r.status);return r.json()}
 async function load(){
- const q='?select=player_name,area,score,photo_url,created_at&created_at=gte.'+encodeURIComponent(desde)+'&order=score.desc&limit=1000';
  try{
-  const r=await fetch(URLDB+q,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
-  const rows=await r.json(); const best={};
-  for(const x of rows){const k=norm(x.player_name);if(!best[k]||x.score>best[k].score)best[k]=x}
+  const rows=await getJSON('game_sessions?select=player_name,area,score,photo_url,created_at&created_at=gte.'+encodeURIComponent(desde)+'&order=score.desc&limit=1000');
+  const best={},lastSession={};
+  for(const x of rows){const k=norm(x.player_name);if(!best[k]||x.score>best[k].score)best[k]=x;
+   if(!lastSession[k]||x.created_at>lastSession[k])lastSession[k]=x.created_at}
   const players=Object.values(best).sort((a,b)=>b.score-a.score);
+  // Presença: ping question_id=50 ao iniciar e a cada 45s; vale por 4 min e some ao concluir.
+  let playing=[];
+  try{
+   const cutoff=new Date(Math.max(Date.parse(desde),Date.now()-4*60*1000)).toISOString();
+   const pings=await getJSON('quiz_answers?select=player_name,area,created_at&question_id=eq.50&created_at=gte.'+encodeURIComponent(cutoff)+'&order=created_at.desc&limit=500');
+   const latest={};
+   for(const p of pings){const k=norm(p.player_name);if(!latest[k])latest[k]=p}
+   playing=Object.values(latest).filter(p=>{const ls=lastSession[norm(p.player_name)];return !ls||p.created_at>ls})
+     .sort((a,b)=>a.created_at<b.created_at?-1:1);
+  }catch(e){/* presença é opcional; ranking continua */}
+  document.getElementById('playing').innerHTML='<h2>🎮 Jogando agora'+(playing.length?' ('+playing.length+')':'')+'</h2>'+
+   (playing.length?'<div class="chips">'+playing.map(p=>'<span class="chip"><span class="dot">●</span> '+esc(p.player_name)+(p.area?' · '+esc(p.area):'')+'</span>').join('')+'</div>'
+    :'<div class="none">Ninguém jogando neste momento — aponte a câmera para o QR Code e entre no game!</div>');
   document.getElementById('meta').textContent=players.length+' jogador(es) · '+rows.length+' partida(s) nesta dinâmica · atualizado às '+new Date().toLocaleTimeString('pt-BR')+' · jogue em marcusaffonso9-pixel.github.io/missao-recicla-localiza';
   const medals=['🥇','🥈','🥉'];
   document.getElementById('list').innerHTML=players.length?players.slice(0,15).map((p,i)=>`
    <div class="row ${i==0?'first':''}"><div class="pos">${medals[i]||(i+1)+'º'}</div>
-   ${p.photo_url?`<img src="${p.photo_url}" alt="">`:`<div class="avatar">${(p.player_name||'?').trim()[0].toUpperCase()}</div>`}
-   <div><div class="name">${p.player_name}</div><div class="area">${p.area||''}</div></div>
+   ${p.photo_url?`<img src="${esc(p.photo_url)}" alt="">`:`<div class="avatar">${esc((p.player_name||'?').trim()[0].toUpperCase())}</div>`}
+   <div><div class="name">${esc(p.player_name)}</div><div class="area">${esc(p.area||'')}</div></div>
    <div class="score">${Number(p.score).toLocaleString('pt-BR')} pts</div></div>`).join('')
   :'<div class="empty">Ranking zerado! 🎮<br>Todo mundo jogando pelo celular…<br>quem aparece primeiro no telão?</div>';
  }catch(e){document.getElementById('meta').textContent='Sem conexão agora — tentando de novo em 3 segundos…'}

@@ -127,6 +127,26 @@ window.GameBackend = (() => {
     return { ok: true, mode: 'unconfigured' };
   }
 
+  // Presença "jogando agora" (dinâmica da apresentação): ping leve em quiz_answers
+  // com question_id 50 (fora do banco de quiz 1-16, ignorado nas estatísticas).
+  // Fire-and-forget: nunca bloqueia nem quebra o jogo se a rede falhar.
+  function recordPresence(playerName, area) {
+    if (!isConfigured() || !playerName) return;
+    try {
+      sbFetch('quiz_answers', {
+        method: 'POST',
+        body: JSON.stringify({
+          question_id: 50,
+          correct: false,
+          player_name: String(playerName).trim(),
+          area: String(area || '').trim(),
+          created_at: new Date().toISOString(),
+        }),
+        headers: { Prefer: 'return=minimal' },
+      }).catch(() => {});
+    } catch (e) { /* presença é opcional */ }
+  }
+
   // Salvar sessão completa (com campos de desempate, latas douradas e foto consentida)
   async function recordSession({
     playerName,
@@ -403,6 +423,7 @@ window.GameBackend = (() => {
     savePlayer,
     clearSavedPlayer,
     recordQuizAnswer,
+    recordPresence,
     recordSession,
     getRankings,
     getQuizStats,
