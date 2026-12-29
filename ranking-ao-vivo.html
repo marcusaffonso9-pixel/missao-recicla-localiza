@@ -22,7 +22,7 @@ img{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#fff}
 const URLDB='https://qtlhvzeravirejpewkpb.supabase.co/rest/v1/game_sessions';
 const KEY='sb_publishable_m9Vj-JZ5Bc7q52NjqXmlKA_3nzzOVza';
 const params=new URLSearchParams(location.search);
-let desde=params.get('desde')||localStorage.getItem('mr_desde')||new Date().toISOString();
+const INICIO_DINAMICA='2026-12-29T03:00:00.000Z';let desde=params.get('desde')||localStorage.getItem('mr_desde')||INICIO_DINAMICA;if(desde<INICIO_DINAMICA)desde=INICIO_DINAMICA;
 function zerar(){if(!confirm('Zerar o ranking da dinâmica agora? As partidas anteriores ficam salvas, só saem desta tela.'))return;
  desde=new Date().toISOString();localStorage.setItem('mr_desde',desde);
  history.replaceState(null,'','?desde='+encodeURIComponent(desde));load();}
